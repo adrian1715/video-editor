@@ -14,10 +14,10 @@ const lib = require('./lib');
 
 const ROOT = __dirname;
 const FONTS = {
-  'Poppins-ExtraBold.ttf': 'https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-ExtraBold.ttf',
-  'Poppins-Bold.ttf': 'https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-Bold.ttf',
-  'Poppins-SemiBold.ttf': 'https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-SemiBold.ttf',
-  'Anton-Regular.ttf': 'https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf',
+  // Brand fonts (profile/brand.md): display, body, mono. All SIL Open Font License.
+  'ArchivoBlack-Regular.ttf': 'https://github.com/google/fonts/raw/main/ofl/archivoblack/ArchivoBlack-Regular.ttf',
+  'Inter-Bold.ttf': 'https://cdn.jsdelivr.net/fontsource/fonts/inter@5.1.1/latin-700-normal.ttf',
+  'JetBrainsMono-Bold.ttf': 'https://github.com/JetBrains/JetBrainsMono/raw/master/fonts/ttf/JetBrainsMono-Bold.ttf',
 };
 const { flags } = lib.parseArgs(process.argv.slice(2));
 let problems = 0;

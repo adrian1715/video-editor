@@ -14,8 +14,10 @@ publish without touching it.
 
 1. `profile/creator.md`: who Adrian is, audience, voice, hard rules.
 2. `profile/feedback.md`: his reactions to past edits. **Overrides everything else.**
-3. `formats/principles.md`, then the recipe for the chosen format in `formats/`.
-4. `docs/edl.md`: the EDL you will write.
+3. `profile/brand.md`: his brand design system for video: colours, type,
+   overlay and thumbnail rules, and how titles and descriptions are worded.
+4. `formats/principles.md`, then the recipe for the chosen format in `formats/`.
+5. `docs/edl.md`: the EDL you will write.
 
 ## 1. Prepare (skip if `output/<project>/takes.md` exists)
 
@@ -134,14 +136,16 @@ Review honestly, as a picky editor:
 
 ```
 python -m studio frames <project> --src a --at <t1>,<t2>,...   # pick an expressive thumbnail frame
-python -m studio thumbnail output/<project>/edits/youtube.json --src a --at 1834.5 --text "IT *WORKS*" --side left
+python -m studio thumbnail output/<project>/edits/youtube.json --src a --at 1834.5 --text "IT *WORKS*" --side left [--sub "Underdogs Win"]
 python -m studio publish output/<project>/edits/youtube.json
 python -m studio deliver output/<project>/edits/youtube.json
 ```
 
 Thumbnail: a frame with a strong expression or a clear visual result;
 2-4 words that complement (not repeat) the title; put text on the side
-away from his face. Shorts don't need thumbnails.
+away from his face; mark one keyword with `*asterisks*` (voice blue). The
+look (brand ground, hero grid, fonts) is automatic; follow the thumbnail
+and wording rules in `profile/brand.md`. Shorts don't need thumbnails.
 
 `deliver` copies the video, thumbnail and publish notes to
 `<source folder>/<project> - edits/` (never overwriting).

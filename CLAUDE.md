@@ -12,7 +12,8 @@ no npm dependencies.
 When asked to edit, cut, make highlights/shorts of, trim or transcribe a
 video, use the `edit-video` skill (`.claude/skills/edit-video/SKILL.md`) and
 follow it exactly. It reads `profile/creator.md`, `profile/feedback.md`
-(overrides everything), `formats/principles.md` + the format recipe, and
+(overrides everything), `profile/brand.md` (the brand design system for
+video), `formats/principles.md` + the format recipe, and
 `docs/edl.md`. Run media work only through `python -m studio ...`. Never
 modify or delete source footage; working files go in `output/<project>/`
 (git-ignored) and finished files are delivered to

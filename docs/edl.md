@@ -69,7 +69,7 @@ the gridded overview sheets).
 | `screen.<src>` | Screen area `[x, y, w, h]` (default whole frame) |
 | `face.<src>` | Usual face centre `[x, y]`; default focus for crops of `full` |
 | `split.ratio` | Top share of `split` view (default 0.5) |
-| `captions.style` | `bold` (shorts), `clean` (long-form), `none`; `emphasis`: words always in accent colour |
+| `captions.style` | `bold` (shorts), `clean` (long-form), `none`; `emphasis`: words always in the voice blue |
 | `captions.box` / `position` / `size` | Translucent plate behind captions (use over busy screens) / vertical position 0-1 / size as fraction of the short side. In `split` views captions sit on the seam automatically |
 | `music.tracks` | Cues: `track` (id from `python -m studio music`, or a file path), `from`/`to` (output seconds; `to` omitted = end), `volume` (dB, default from style), `offset` (start position inside the track) |
 | `music.duck` | Lower music under speech (default true) |
@@ -97,10 +97,10 @@ the gridded overview sheets).
 
 | `type` | Look | Fields |
 |---|---|---|
-| `title` | Big centred text, pops in | `text` |
-| `pop` | Accent-coloured punch text, top centre | `text` (1-3 words) |
-| `chapter` | Accent label top-left; also a YouTube chapter | `text`, optional `title` (chapter name if different), `show: false` for description-only |
-| `lower` | Name/label box bottom-left | `text` |
+| `title` | Big centred text (Archivo Black, uppercase), pops in | `text` |
+| `pop` | Voice-blue punch text (Archivo Black), top centre | `text` (1-3 words) |
+| `chapter` | Mono label (JetBrains Mono, voice blue on a dark plate) top-left; also a YouTube chapter | `text`, optional `title` (chapter name if different), `show: false` for description-only |
+| `lower` | Name/label on a brand-blue plate, bottom-left | `text` |
 | `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left` |
 | `video` | B-roll overlay (muted) | `file`, `from` (seconds into that file), `position` |
 
@@ -109,3 +109,7 @@ snaps to the next kept moment) or `out` (output seconds). `duration`
 defaults: title 2.5, pop 1.6, chapter 3, lower 4, image/video 3.
 `sfx: "none"` silences an overlay's pop; `sfx: "whoosh"`/`"ding"`/`"click"`
 picks another effect from assets/sfx/.
+
+Text overlays follow `profile/brand.md`: title, pop and chapter text is set
+uppercase automatically, and `*word*` sets one keyword in the voice blue
+(`"Underdogs *Win*"`), or in warm white inside a pop, which is already blue.

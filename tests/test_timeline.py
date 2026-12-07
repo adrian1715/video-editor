@@ -92,6 +92,14 @@ class CaptionTests(unittest.TestCase):
         doc = captions.build(edl, p, timeline)
         self.assertIn('HELLO', doc)
 
+    def test_overlay_keyword_in_voice_colour_and_uppercase(self):
+        brand = edls.style()['brand']
+        text = captions.overlay_text('Underdogs *win*', 'title', brand)
+        self.assertEqual(text, f"UNDERDOGS {{\c{captions.ass_color(brand['accent'])}}}WIN{{\c{captions.ass_color(brand['text'])}}}")
+
+    def test_lower_third_keeps_case(self):
+        self.assertEqual(captions.overlay_text('Adrian Lobato', 'lower', edls.style()['brand']), 'Adrian Lobato')
+
 
 if __name__ == '__main__':
     unittest.main()

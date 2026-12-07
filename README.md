@@ -55,6 +55,8 @@ Prefer to work interactively? Open Claude Code in this folder and say
 ## Teach it your taste
 
 - `profile/creator.md`: who you are, audience, voice, formats, hard rules.
+- `profile/brand.md`: the brand design system for video (colours, type,
+  overlay, thumbnail and wording rules), from the Adrian Lobato Brand System
 - `profile/style.json`: colours, fonts, caption looks, pacing, zoom, music
   level, per-format defaults.
 - `profile/feedback.md`: your reactions; the newest win. Add one with

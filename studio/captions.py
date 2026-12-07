@@ -67,37 +67,67 @@ def clean_word(text, uppercase):
 
 
 def styles_block(cfg, brand, size):
+    """ASS header with the brand styles (profile/brand.md): Archivo Black display,
+    Inter body, JetBrains Mono labels, warm-white text, voice-blue accent."""
     W, H = size
     base = min(W, H)
     font_size = round(cfg['size'] * base)
     outline = max(1, round(font_size * cfg.get('outline', 0.08)))
     margin = round(H * (1 - cfg['position']))
+    ground = brand.get('background', brand['outline'])
     # box: a translucent plate behind captions, for legibility over busy screens.
     caption_border, caption_outline, caption_out = 1, None, outline
     if cfg.get('box'):
-        caption_border, caption_outline, caption_out = 3, ass_color('#000000', 0x40), max(4, round(font_size * 0.22))
-    white, black = ass_color(brand['text']), ass_color(brand['outline'])
-    accent, accent2 = ass_color(brand['accent']), ass_color(brand.get('accent2', brand['accent']))
+        caption_border, caption_outline, caption_out = 3, ass_color(ground, 0x40), max(4, round(font_size * 0.22))
+    text, dark = ass_color(brand['text']), ass_color(brand['outline'])
+    accent = ass_color(brand['accent'])
+    fill = ass_color(brand.get('fill', brand['accent']))
+    plate = ass_color(ground, 0x18)
     shadow = ass_color('#000000', 0x60)
-    head_font, body_font = brand['font'], brand.get('font_body', brand['font'])
+    head_font = brand['font']
+    body_font = brand.get('font_body', head_font)
+    mono_font = brand.get('font_mono', body_font)
     fmt = ('Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, '
            'Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding')
 
-    def style(name, fontname, fsize, primary, outline_color, border, out, align, ml, mr, mv, back=shadow, shadow_px=2):
-        return f'Style: {name},{fontname},{fsize},{primary},{primary},{outline_color},{back},0,0,0,0,100,100,0,0,{border},{out},{shadow_px},{align},{ml},{mr},{mv},1'
+    def style(name, fontname, fsize, primary, outline_color, border, out, align, ml, mr, mv,
+              back=shadow, shadow_px=2, bold=False, spacing=0):
+        weight = -1 if bold else 0
+        return (f'Style: {name},{fontname},{fsize},{primary},{primary},{outline_color},{back},{weight},0,0,0,100,100,'
+                f'{spacing},0,{border},{out},{shadow_px},{align},{ml},{mr},{mv},1')
 
     side = round(W * 0.06)
+    label_size = round(base * 0.042)
     return '\n'.join([
         '[Script Info]', 'ScriptType: v4.00+', f'PlayResX: {W}', f'PlayResY: {H}', 'WrapStyle: 0',
         'ScaledBorderAndShadow: yes', '', '[V4+ Styles]', fmt,
-        style('Caption', cfg.get('font', head_font), font_size, white, caption_outline or black, caption_border, caption_out, 2, side, side, margin,
-              back=caption_outline or shadow, shadow_px=0 if cfg.get('box') else 2),
-        style('Title', head_font, round(base * 0.11), white, black, 1, round(base * 0.012), 5, side, side, 0, shadow_px=4),
-        style('Pop', head_font, round(base * 0.09), accent, black, 1, round(base * 0.009), 8, side, side, round(H * 0.14), shadow_px=3),
-        style('Chapter', head_font, round(base * 0.042), ass_color('#111111'), accent, 3, round(base * 0.014), 7, round(W * 0.04), side, round(H * 0.06), back=accent, shadow_px=0),
-        style('Lower', body_font, round(base * 0.050), white, accent2, 3, round(base * 0.014), 1, round(W * 0.04), side, round(H * 0.20), back=accent2, shadow_px=0),
+        style('Caption', cfg.get('font', head_font), font_size, text, caption_outline or dark, caption_border, caption_out, 2, side, side, margin,
+              back=caption_outline or shadow, shadow_px=0 if cfg.get('box') else 2, bold=cfg.get('bold', False)),
+        style('Title', head_font, round(base * 0.105), text, dark, 1, round(base * 0.010), 5, side, side, 0, shadow_px=3),
+        style('Pop', head_font, round(base * 0.09), accent, dark, 1, round(base * 0.009), 8, side, side, round(H * 0.14), shadow_px=3),
+        style('Chapter', mono_font, label_size, accent, plate, 3, round(base * 0.016), 7, round(W * 0.04), side, round(H * 0.06),
+              back=plate, shadow_px=0, bold=True, spacing=round(label_size * 0.14)),
+        style('Lower', body_font, round(base * 0.046), ass_color('#FFFFFF'), fill, 3, round(base * 0.014), 1, round(W * 0.04), side, round(H * 0.20),
+              back=fill, shadow_px=0, bold=True),
         '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
     ]), accent
+
+
+def overlay_text(text, kind, brand):
+    """Overlay text in brand form: display and label text uppercase, and
+    *word* set in the voice colour (the brand hero's "Underdogs *Win*")."""
+    if kind in ('title', 'pop', 'chapter'):
+        text = text.upper()
+    base = {'pop': brand['accent'], 'chapter': brand['accent'], 'lower': '#FFFFFF'}.get(kind, brand['text'])
+    highlight = brand['text'] if base == brand['accent'] else brand['accent']
+    parts = re.split(r'\*([^*]+)\*', text)
+    result = []
+    for i, part in enumerate(parts):
+        if i % 2:
+            result.append(f'{{\\c{ass_color(highlight)}}}{escape(part)}{{\\c{ass_color(base)}}}')
+        else:
+            result.append(escape(part))
+    return ''.join(result)
 
 
 def build(edl, project, timeline):
@@ -112,7 +142,7 @@ def build(edl, project, timeline):
     events = []
     if caption_style != 'none':
         events += caption_events(edl, project, timeline, cfg, accent)
-    events += overlay_events(edl, timeline)
+    events += overlay_events(edl, timeline, brand)
     return header + '\n' + '\n'.join(events) + '\n'
 
 
@@ -158,7 +188,8 @@ def overlay_time(overlay, timeline):
     return edls.to_output(timeline, overlay.get('src', 'a'), float(overlay['at']))
 
 
-def overlay_events(edl, timeline):
+def overlay_events(edl, timeline, brand=None):
+    brand = brand or edls.style()['brand']
     events = []
     for overlay in edl.get('overlays') or []:
         kind = overlay.get('type')
@@ -168,7 +199,7 @@ def overlay_events(edl, timeline):
         if start is None:
             continue
         end = min(start + float(overlay.get('duration', DEFAULT_DURATION[kind])), timeline['duration'])
-        text = escape(overlay.get('text', ''))
+        text = overlay_text(overlay.get('text', ''), kind, brand)
         animation = {
             'title': '{\\fad(120,200)\\fscx70\\fscy70\\t(0,160,\\fscx100\\fscy100)}',
             'pop': '{\\fad(60,150)\\fscx60\\fscy60\\t(0,120,\\fscx108\\fscy108)\\t(120,200,\\fscx100\\fscy100)}',

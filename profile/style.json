@@ -1,12 +1,19 @@
 {
   "brand": {
-    "accent": "#FFC83D",
-    "accent2": "#3D8BFF",
-    "text": "#FFFFFF",
-    "outline": "#000000",
-    "font": "Poppins ExtraBold",
-    "font_body": "Poppins SemiBold",
-    "thumbnail_font": "Anton",
+    "_source": "profile/brand.md (Adrian Lobato Brand System, dark theme)",
+    "accent": "#6A90E2",
+    "fill": "#3E6FD9",
+    "text": "#F1E6E2",
+    "muted": "#A19B8F",
+    "outline": "#111010",
+    "background": "#111010",
+    "published": "#55A67D",
+    "failed": "#FF6253",
+    "font": "Archivo Black",
+    "font_body": "Inter",
+    "font_mono": "JetBrains Mono",
+    "thumbnail_font": "ArchivoBlack-Regular.ttf",
+    "thumbnail_mono": "JetBrainsMono-Bold.ttf",
     "motto": "Underdogs Win.",
     "secondary_motto": "We'll Make It."
   },
@@ -43,9 +50,9 @@
     "short": {}
   },
   "captions": {
-    "bold": {"font": "Poppins ExtraBold", "size": 0.085, "uppercase": true, "max_words": 3, "max_chars": 16,
+    "bold": {"font": "Archivo Black", "size": 0.085, "uppercase": true, "max_words": 3, "max_chars": 16,
              "position": 0.70, "outline": 0.10, "highlight": true, "pop": true},
-    "clean": {"font": "Poppins Bold", "size": 0.055, "uppercase": false, "max_words": 6, "max_chars": 32,
+    "clean": {"font": "Inter", "bold": true, "size": 0.055, "uppercase": false, "max_words": 6, "max_chars": 32,
               "position": 0.92, "outline": 0.08, "highlight": true, "pop": false}
   }
 }

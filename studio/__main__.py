@@ -86,7 +86,7 @@ def cmd_qa(args):
 def cmd_thumbnail(args):
     edl, project = edls.load(args.edl)
     out = render.render_dir(edl, project) / 'thumbnail.jpg'
-    emit({'thumbnail': thumbnail.make(project['dir'], args.src, args.at, args.text, out, side=args.side)})
+    emit({'thumbnail': thumbnail.make(project['dir'], args.src, args.at, args.text, out, side=args.side, sub=args.sub)})
 
 
 def cmd_publish(args):
@@ -177,7 +177,8 @@ def main(argv=None):
     p.add_argument('edl')
     p.add_argument('--src', default='a')
     p.add_argument('--at', type=float, required=True, help='source seconds of the frame')
-    p.add_argument('--text', required=True, help='2-5 words; *word* = accent colour')
+    p.add_argument('--text', required=True, help='2-5 words; *word* = voice blue')
+    p.add_argument('--sub', help='optional supporting line (mono, uppercase, muted)')
     p.add_argument('--side', choices=['left', 'right'], default='left', help='where the text goes')
     p.set_defaults(func=cmd_thumbnail)
 
