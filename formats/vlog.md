@@ -1,6 +1,7 @@
 # Vlog / talking head / week in the life
 
-**Target:** 5-10 min. Aspect 16:9. Fast pacing.
+**Length:** set by how many moments are worth watching (often 5-10 min;
+see principles.md). Aspect 16:9. Fast pacing.
 
 **Structure:** hook (the most interesting thing that happened / will
 happen) → quick context → moments in a loose chronological story with a

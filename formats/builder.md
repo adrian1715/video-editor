@@ -3,7 +3,8 @@
 Do something → document it → tell the story. Software, games, apps, music
 production, writing, animation.
 
-**Target:** 5-8 min (3-5 min is a fine minimum viable Builder). Aspect 16:9.
+**Length:** set by the material (often 5-8 min, but a tight 3-minute
+devlog or a 15-minute build story are both fine; see principles.md). Aspect 16:9.
 
 **Structure** (from Adrian's guide):
 1. 0:00-0:30 **Hook**: the question, problem or unexpected result. Best: the

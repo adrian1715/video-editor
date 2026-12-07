@@ -1,6 +1,7 @@
 # Tutorial (screen recording how-to)
 
-**Target:** as short as the steps allow, typically 6-15 min. Aspect 16:9.
+**Length:** as short as the steps allow, however long that is (often
+6-15 min; see principles.md). Aspect 16:9.
 
 **Structure:** hook (the finished result, shown working) → what you'll
 build/learn and prerequisites → steps in order → result → common mistake /

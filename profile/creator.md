@@ -48,7 +48,7 @@ underestimated or unsure which path to take.
 
 ## Formats (pick one per video; see formats/)
 
-| Format | What it is | Typical length |
+| Format | What it is | Typical length (a reference; the content decides) |
 |---|---|---|
 | Builder | Do something, document it, tell the story (devlogs: Producer, Wise Fight, TU Dating, music production, Zeph's Crew, One More Night) | 5-8 min (3-5 min minimum viable) |
 | Thinker | Question something, explore it, share a perspective (video essays on creativity, focus, ambition, boredom, resilience) | 6-12 min |

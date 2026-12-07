@@ -3,7 +3,8 @@
 Question something → explore it → share a perspective. Creativity, culture,
 business, focus, ambition, boredom, resilience, personal experience.
 
-**Target:** 6-12 min. Aspect 16:9. Relaxed pacing (keep thinking pauses
+**Length:** set by how much the argument needs (often 6-12 min; see
+principles.md). Aspect 16:9. Relaxed pacing (keep thinking pauses
 that land; still cut dead air and fumbles).
 
 **Structure** (from Adrian's guide):

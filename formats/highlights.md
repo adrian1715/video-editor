@@ -5,8 +5,9 @@ friends, streams, long working or music sessions. This is the original
 pipeline's job, kept because it works.
 
 **Pareto:** keep the ~20% of the session that carries ~80% of the impact.
-If Adrian gave a length, hit it; otherwise aim for ~20% of the source (less
-for thin material, a bit more for dense material).
+If Adrian gave a length or range, stay inside it; otherwise keep what's
+genuinely worth watching, typically 10-25% of the source: much less for a
+thin session, more for a dense one. Quality decides, not the percentage.
 
 **Keep:** strong hooks, funny or surprising moments, key insights, decisions
 and takeaways, emotional peaks, quotable lines, plot twists (e.g. finding

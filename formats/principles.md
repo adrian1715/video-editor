@@ -23,6 +23,27 @@ defaults, not laws: the material and Adrian's feedback decide.
 6. **End fast.** After the lesson/payoff, close in under ~20 s: takeaway,
    next step, optional motto. No long goodbyes.
 
+## Length: the content decides
+
+There is no target length. A video is as long as its good material, and
+not a second longer:
+- Keep every moment that earns its place (it moves the story, lands a
+  laugh, teaches something, shows his personality) and cut everything that
+  doesn't. The length is whatever that leaves.
+- Never pad a thin recording to reach a "normal" length, and never cut a
+  strong moment just to stay under one. A 3-minute video with one great
+  story beats a 7-minute one with filler; a 20-minute video is fine when
+  every part is needed.
+- Ask: "would a viewer skip this?" If yes, cut it. If cutting it breaks the
+  story, keep it and make it tighter.
+- The lengths in the format playbooks and `creator.md` are typical ranges
+  for reference, not goals.
+- The only fixed limits: a length or range Adrian asks for (`--length`,
+  `--notes` or in chat: stay inside it, choosing the best material that
+  fits), his length preferences in `profile/feedback.md`, and platform
+  limits (Shorts at most 60 s).
+- State the length and why in the plan.
+
 ## Pacing
 
 - Cut dead air, fillers, restarts and repeated takes (keep the best take,

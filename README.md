@@ -39,13 +39,35 @@ Every edit goes through the same seven steps, whichever way you start it:
 |---|---|---|---|---|
 | 1 | **Prepare** | studio | Transcribes the video word by word (about 0.15x its length: 6 min for a 44-min video; cached, so only the first time), marks pauses, filler words ("um", "like") and restarts, and makes contact sheets of the footage. | `takes.md`, `overview-a.jpg` |
 | 2 | **Read** | Claude | Reads your profile, brand, **feedback**, the format playbook, the whole transcript and the contact sheets: what the video is about, the best moments, the retakes, where your face and webcam are. | |
-| 3 | **Plan** | Claude | Chooses the format and writes a plan: the hook, the story beats with source times and why each is kept, what gets cut, the look and music, which Shorts to make, anything sensitive to check, and which of your past feedback it applied. | `plan.md` |
+| 3 | **Plan** | Claude | Chooses the format and writes a plan: the hook, the story beats with source times and why each is kept, what gets cut, the length and why, the look and music, which Shorts to make, anything sensitive to check, and which of your past feedback it applied. | `plan.md` |
 | 4 | **Edit** | Claude + studio | Claude writes an edit list (EDL) per video; the studio checks it and cuts pauses, fillers and restarts inside each kept part (jump cuts). | `edits/youtube.json`, `edits/short-1.json` ... |
 | 5 | **Render and review** | studio + Claude | Renders each video (zooms, captions, overlays, music, sound effects, loudness), runs quality checks, then Claude looks at frames from the render and fixes what's wrong (face out of frame, captions over text...). Up to two review rounds. | `renders/<edit>/` with the video, `qa.json`, review sheets |
 | 6 | **Package** | Claude + studio | Thumbnail from an expressive frame, titles, description, chapters, music credits. | `thumbnail.jpg`, `publish.md` |
 | 7 | **Deliver and report** | studio + Claude | Copies the finished files beside your source (never overwriting), and writes a report: lengths, what was kept and cut, title options, flags. | `<source folder>/<project> - edits/`, `report.md` |
 
 Your source footage is never modified or deleted.
+
+### How long the videos are
+
+There's no fixed length: **the content decides**. The editor keeps every
+moment that earns its place and cuts the rest, so a thin recording becomes
+a tight 3-minute video and a rich one can run 15-20 minutes. It never pads
+to reach a "normal" length or cuts a strong moment to stay under one, and
+the plan says why the video is that long.
+
+When you do want a length, set it and it becomes a hard limit (the editor
+picks the best material that fits):
+
+```powershell
+npm run edit -- "C:\...\video.mp4" --length 5-8    # between 5 and 8 minutes
+npm run edit -- "C:\...\video.mp4" --length 8      # about 8 minutes
+npm run edit -- "C:\...\video.mp4" --length -8     # at most 8 minutes
+npm run edit -- "C:\...\video.mp4" --length 5-     # at least 5 minutes
+```
+
+In a chat, just say it ("keep it between 5 and 8 minutes"). To make a range
+your default, tell it so ("my vlogs should always be 8-12 minutes"); it's
+saved as a rule in `profile/feedback.md`. Shorts stay at 60 s maximum.
 
 ## Ways to use it
 
@@ -100,6 +122,7 @@ No editing, just a timestamped transcript.
 | Option | What it does |
 |---|---|
 | `--review` / `--go` | Stop after the plan / continue from an approved plan |
+| `--length RANGE` | Length of the main video in minutes: `5-8` between, `8` about, `-8` at most, `5-` at least (default: the content decides) |
 | `--notes "..."` | Instructions for this edit: "max 8 minutes", "keep it funny", "no music" (also learned) |
 | `--fix "..."` | Change a finished edit (also learned) |
 | `--format NAME` | Force a format: `builder`, `thinker`, `tutorial`, `vlog`, `highlights`, `music` (otherwise Claude picks) |

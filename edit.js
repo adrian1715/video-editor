@@ -8,6 +8,8 @@
 //   --notes "..."      instructions for the editor ("max 8 min", "no shorts", "make it funny")
 //   --fix "..."        feedback on an edit already made ("drop the intro", "music too loud"):
 //                      applies it, re-renders only what changed, delivers it, and learns from it
+//   --length RANGE     main video length in minutes: 5-8 (between), 8 (about), -8 (at most),
+//                      5- (at least); default: the content decides
 //   --format NAME      builder | thinker | tutorial | vlog | highlights | music
 //   --shorts N         number of shorts to make (default: Claude decides, 0-3)
 //   --name NAME        project name (default: file or folder name)
@@ -28,7 +30,7 @@ const readline = require('readline');
 const lib = require('./lib');
 
 const ROOT = __dirname;
-const VALUE_FLAGS = ['notes', 'fix', 'format', 'shorts', 'name', 'language', 'model'];
+const VALUE_FLAGS = ['notes', 'fix', 'length', 'format', 'shorts', 'name', 'language', 'model'];
 const ALLOWED_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(python -m studio *)'];
 const MAX_REVIEW_ROUNDS = 2;
 
@@ -113,8 +115,25 @@ function rel(file) {
   return path.relative(ROOT, file).split(path.sep).join('/');
 }
 
+function lengthRule(value) {
+  // "5-8" between, "8" about, "-8" at most, "5-" at least (minutes, decimals allowed).
+  const m = /^\s*(\d+(?:\.\d+)?)?\s*(-)?\s*(\d+(?:\.\d+)?)?\s*$/.exec(String(value));
+  if (!m || (!m[1] && !m[3]) || (!m[2] && m[3])) {
+    lib.die(`--length "${value}" not understood. Use minutes: 5-8 (between), 8 (about), -8 (at most), 5- (at least).`);
+  }
+  const [low, high] = [m[1], m[3]].map((v) => (v === undefined ? null : Number(v)));
+  if (low !== null && high !== null && low > high) lib.die(`--length "${value}": the minimum is above the maximum.`);
+  if (!m[2]) return `about ${low} minutes (within ~15%)`;
+  if (low !== null && high !== null) return `between ${low} and ${high} minutes`;
+  return high !== null ? `at most ${high} minutes` : `at least ${low} minutes`;
+}
+
 function options(flags) {
   const lines = [];
+  if (flags.length) {
+    lines.push(`Length of the main video (set by Adrian, a hard limit): ${lengthRule(flags.length)}. ` +
+      'Stay inside it, choosing the best material that fits; if the footage cannot fill the minimum without padding, go shorter and flag it. Shorts keep their own rules.');
+  }
   if (flags.format) lines.push(`Format: ${flags.format}.`);
   if (flags.shorts !== undefined) lines.push(`Make exactly ${flags.shorts} short(s).`);
   if (flags.notes) {

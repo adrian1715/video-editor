@@ -55,7 +55,8 @@ in 30 seconds:
 # Plan: <project>
 **Format:** Builder · **Language:** en · **Source:** 44:16
 **Promise:** <one sentence: what the viewer gets>
-**Deliverables:** YouTube 16:9 (~6:30) · Short 1 (~40 s) · Short 2 (~30 s)
+**Deliverables:** YouTube 16:9 (~4:10) · Short 1 (~40 s) · Short 2 (~30 s)
+**Length:** ~4 min: one clear story (the bug and the fix); the rest is setup and waiting.
 
 ## YouTube: story
 | # | Source | Beat | Why |
@@ -78,6 +79,12 @@ The "From your feedback" section lists every standing preference that
 shaped this plan, so Adrian can see the editor learning (omit it while
 `feedback.md` has none).
 
+Length: decide it from the material, never from a target (see "Length:
+the content decides" in principles.md), and say in the plan why it is that
+long. If Adrian set a length or range (`--length`, `--notes`, chat), stay
+inside it and choose the best material that fits; if the material can't
+fill the minimum without padding, go shorter and flag it.
+
 Deliverables: one main video (long-form for Builder/Thinker/Tutorial/Vlog,
 the highlights cut for Highlights, the performance for Music) plus 0-3
 Shorts **only if** strong standalone moments exist. If Adrian asked for
@@ -96,8 +103,11 @@ python -m studio check output/<project>/edits/youtube.json
 ```
 
 `check` prints the timeline: duration, % of source, clips per segment, and
-how much tightening removed. Fix errors; read warnings. Check the total
-against the target length and adjust segments (not pacing) to hit it.
+how much tightening removed. Fix errors; read warnings. Then judge the
+total against the material, not a number: if a segment wouldn't hold a
+viewer, cut or shorten it; if the story has a gap, add the moment that
+fills it. When Adrian set a length or range, adjust segments (not pacing)
+until the total is inside it.
 
 Craft notes:
 - Segment boundaries: start at the first word of the thought, end after

@@ -2,8 +2,8 @@
 
 **Only make shorts when a strong, standalone moment exists.** Zero is fine.
 
-**Target:** 20-60 s (hard max 60 s for YouTube Shorts unless Adrian says
-otherwise). One idea.
+**Length:** as long as the moment needs, usually 20-60 s (hard max 60 s
+for YouTube Shorts unless Adrian says otherwise). One idea.
 
 **Structure:** the hook *is* the first line: the result, the punchline, the
 question, the surprising number. Then the minimum context. Then the payoff.
