@@ -6,6 +6,8 @@
 //   --review           stop after the plan so you can read it first
 //   --go               continue from an existing plan (after --review)
 //   --notes "..."      instructions for the editor ("max 8 min", "no shorts", "make it funny")
+//   --fix "..."        feedback on an edit already made ("drop the intro", "music too loud"):
+//                      applies it, re-renders only what changed, delivers it, and learns from it
 //   --format NAME      builder | thinker | tutorial | vlog | highlights | music
 //   --shorts N         number of shorts to make (default: Claude decides, 0-3)
 //   --name NAME        project name (default: file or folder name)
@@ -15,7 +17,8 @@
 //
 // Steps: prepare (transcribe) -> Claude plans + writes EDLs -> render + QA ->
 // Claude reviews renders and fixes EDLs (up to 2 rounds) -> thumbnails,
-// publish notes -> copy finished files beside the source.
+// publish notes -> copy finished files beside the source. Every note and fix
+// is saved in profile/feedback.md, so the next edit already follows it.
 
 const { spawn, spawnSync } = require('child_process');
 const crypto = require('crypto');
@@ -25,7 +28,7 @@ const readline = require('readline');
 const lib = require('./lib');
 
 const ROOT = __dirname;
-const VALUE_FLAGS = ['notes', 'format', 'shorts', 'name', 'language', 'model'];
+const VALUE_FLAGS = ['notes', 'fix', 'format', 'shorts', 'name', 'language', 'model'];
 const ALLOWED_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(python -m studio *)'];
 const MAX_REVIEW_ROUNDS = 2;
 
@@ -114,14 +117,17 @@ function options(flags) {
   const lines = [];
   if (flags.format) lines.push(`Format: ${flags.format}.`);
   if (flags.shorts !== undefined) lines.push(`Make exactly ${flags.shorts} short(s).`);
-  if (flags.notes) lines.push(`Adrian's instructions (follow them): ${flags.notes}`);
+  if (flags.notes) {
+    lines.push(`Adrian's instructions (follow them): ${flags.notes}`);
+    lines.push('Learn from these instructions too: do step 8 of the skill (log them in profile/feedback.md and file any standing preference).');
+  }
   return lines.join('\n');
 }
 
 async function main() {
   const { flags, positional } = lib.parseArgs(process.argv.slice(2), VALUE_FLAGS);
   if (!positional.length || flags.help) {
-    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 17).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 21).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
     return;
   }
   if (flags['no-shorts']) flags.shorts = 0;
@@ -144,7 +150,19 @@ async function main() {
   // 1. Plan and EDLs.
   const base = `Use the edit-video skill (.claude/skills/edit-video/SKILL.md). Project: ${project} ` +
     `(already prepared: takes.md and overview sheets exist; do not run prepare).\n${options(flags)}\n`;
-  if (flags.go) {
+  const rendered = {};
+  if (flags.fix) {
+    // Feedback on finished edits: only the EDLs Claude changes are re-rendered and re-delivered.
+    if (!edits(projectDir).length) lib.die(`Nothing to fix yet: no edits in ${project}/edits/. Run without --fix first.`);
+    for (const f of edits(projectDir)) {
+      if (fs.existsSync(path.join(projectDir, 'renders', path.basename(f, '.json'), 'render.json'))) rendered[f] = hash(f);
+    }
+    await claude(base + `Adrian watched the finished edits and gave this feedback: "${flags.fix}"\n` +
+      'First do step 8 of the skill (log it in profile/feedback.md, file any standing preference, update style.json if it is a setting). ' +
+      'Then apply it: edit the affected EDLs in edits/ (and plan.md) and run check on each until clean. If the thumbnail or titles ' +
+      'should change, change them too (thumbnail command, publish block). Do not render: the pipeline re-renders changed EDLs. ' +
+      `Finally update ${project}/report.md with what changed and why, and a "Learned" line.`, { ...ask, label: 'applying feedback' });
+  } else if (flags.go) {
     if (!fs.existsSync(planFile)) lib.die(`No plan yet. Run without --go first (optionally with --review).`);
     await claude(base + `Adrian has read ${project}/plan.md and approved it${flags.notes ? ' with the instructions above (update plan.md accordingly)' : ''}. ` +
       'Do step 4 (write the EDLs and run check on each until clean). Do not render: the pipeline renders after you finish.', { ...ask, label: 'writing EDLs' });
@@ -161,9 +179,15 @@ async function main() {
   }
   const files = edits(projectDir);
   if (!files.length) lib.die(`Claude wrote no EDLs in ${project}/edits/.`);
+  const untouched = new Set(files.filter((f) => rendered[f] === hash(f)));  // --fix: edits the feedback didn't change
+  if (flags.fix && untouched.size === files.length) {
+    console.log('\nNo edit needed re-rendering (the feedback was saved for future edits).');
+    const report = path.join(projectDir, 'report.md');
+    if (fs.existsSync(report)) console.log(`\n${fs.readFileSync(report, 'utf8')}`);
+    return;
+  }
 
   // 2. Render, QA, review: repeat while the reviewer changes EDLs.
-  const rendered = {};
   for (let round = 1; round <= MAX_REVIEW_ROUNDS; round++) {
     for (const file of edits(projectDir)) {
       if (rendered[file] === hash(file)) continue;
@@ -174,12 +198,16 @@ async function main() {
     }
     const before = Object.fromEntries(edits(projectDir).map((f) => [f, hash(f)]));
     const last = round === MAX_REVIEW_ROUNDS;
+    const toReview = edits(projectDir).filter((f) => !untouched.has(f) || rendered[f] !== hash(f));
     await claude(base + `Step 5 review, round ${round} of ${MAX_REVIEW_ROUNDS}. Renders and QA are done for: ` +
-      edits(projectDir).map((f) => rel(f)).join(', ') + '. For each, read renders/<edit>/qa.json and look at every review sheet it lists. ' +
+      toReview.map((f) => rel(f)).join(', ') + '. For each, read renders/<edit>/qa.json and look at every review sheet it lists. ' +
       'Fix real problems by editing the EDL and running check (do not render; the pipeline re-renders changed EDLs). ' +
       (last ? 'This is the final round: only fix clear defects. ' : '') +
-      'Then do step 6 except publish and deliver (the pipeline runs those): make thumbnail.jpg for the main long-form edit. ' +
-      `Finally write ${project}/report.md with the step 7 report (deliverables, segment tables, title options, flags).`,
+      (flags.fix
+        ? `This is a fix pass for Adrian's feedback ("${flags.fix}"): check that it is applied well. Remake thumbnail.jpg only if it ` +
+          `should change. Keep the "what changed" and "Learned" lines in ${project}/report.md and update the rest of it.`
+        : 'Then do step 6 except publish and deliver (the pipeline runs those): make thumbnail.jpg for the main long-form edit. ' +
+          `Finally write ${project}/report.md with the step 7 report (deliverables, segment tables, title options, flags).`),
     { ...ask, label: `review round ${round}` });
     const changed = edits(projectDir).filter((f) => before[f] !== hash(f));
     if (!changed.length) break;
@@ -194,7 +222,7 @@ async function main() {
 
   // 3. Package and deliver.
   const delivered = [];
-  for (const file of edits(projectDir)) {
+  for (const file of edits(projectDir).filter((f) => !untouched.has(f) || rendered[f] !== hash(f))) {
     studio(['publish', file], { quiet: true });
     if (!flags['no-deliver']) delivered.push(...Object.values(studio(['deliver', file], { quiet: true }).delivered));
   }
@@ -202,7 +230,9 @@ async function main() {
   if (fs.existsSync(report)) console.log(`\n${fs.readFileSync(report, 'utf8')}`);
   console.log(`\nDone in ${lib.fmtDuration((Date.now() - started) / 1000)}.`);
   if (delivered.length) console.log('Delivered:\n' + delivered.map((f) => `  ${f}`).join('\n'));
-  console.log(`Working files: ${projectDir}\nFeedback for next time: npm run feedback -- "${prepared.project.split(/[\\/]/).pop()}" "what to change"`);
+  console.log(`Working files: ${projectDir}`);
+  console.log(`Want changes? npm run edit -- ${positional.map((p) => `"${p}"`).join(' ')} --fix "what to change"`);
+  console.log('(Every fix is saved in profile/feedback.md, so future edits follow it.)');
 }
 
 main().catch((error) => lib.die(error.message));

@@ -10,13 +10,14 @@ What you get for each video, beside the source in `<name> - edits/`:
 
 - the main video (YouTube long-form, highlights cut or performance), with
   jump cuts, punch-in zooms, word-by-word captions, chapter cards, text pops,
-  ducked background music, sound effects and -14 LUFS loudness
+  ducked background music, sound effects and -14 LUFS loudness, all in your
+  brand's colours and fonts
 - 0-3 vertical Shorts, but only when there's a moment strong enough to stand alone
 - a thumbnail, and `publish.md` with title options, description, chapters,
   music credits, hashtags and tags
 
-It edits the way your profile says you want (`profile/`) and learns from your
-feedback.
+It edits the way your profile says you want (`profile/`) and learns from
+every piece of feedback you give, so you never have to say the same thing twice.
 
 ## Setup (once)
 
@@ -24,46 +25,131 @@ Needs Node 18+, Python 3.10+, FFmpeg (`winget install Gyan.FFmpeg`) and Claude C
 
 ```powershell
 npm run setup                 # Python packages, fonts, sound effects, ~150 MB royalty-free music
+npm run setup -- --check      # only report what's installed
 ```
 
-Optional: `python -m pip install opencv-python-headless` lets prepare find
-your face automatically for vertical crops.
+Optional: `python -m pip install opencv-python-headless` lets the editor
+find your face automatically (better vertical crops for Shorts).
 
-## Edit a video
+## What happens when you edit a video
+
+Every edit goes through the same seven steps, whichever way you start it:
+
+| # | Step | Who | What happens | Output (in `output/<project>/`) |
+|---|---|---|---|---|
+| 1 | **Prepare** | studio | Transcribes the video word by word (about 0.15x its length: 6 min for a 44-min video; cached, so only the first time), marks pauses, filler words ("um", "like") and restarts, and makes contact sheets of the footage. | `takes.md`, `overview-a.jpg` |
+| 2 | **Read** | Claude | Reads your profile, brand, **feedback**, the format playbook, the whole transcript and the contact sheets: what the video is about, the best moments, the retakes, where your face and webcam are. | |
+| 3 | **Plan** | Claude | Chooses the format and writes a plan: the hook, the story beats with source times and why each is kept, what gets cut, the look and music, which Shorts to make, anything sensitive to check, and which of your past feedback it applied. | `plan.md` |
+| 4 | **Edit** | Claude + studio | Claude writes an edit list (EDL) per video; the studio checks it and cuts pauses, fillers and restarts inside each kept part (jump cuts). | `edits/youtube.json`, `edits/short-1.json` ... |
+| 5 | **Render and review** | studio + Claude | Renders each video (zooms, captions, overlays, music, sound effects, loudness), runs quality checks, then Claude looks at frames from the render and fixes what's wrong (face out of frame, captions over text...). Up to two review rounds. | `renders/<edit>/` with the video, `qa.json`, review sheets |
+| 6 | **Package** | Claude + studio | Thumbnail from an expressive frame, titles, description, chapters, music credits. | `thumbnail.jpg`, `publish.md` |
+| 7 | **Deliver and report** | studio + Claude | Copies the finished files beside your source (never overwriting), and writes a report: lengths, what was kept and cut, title options, flags. | `<source folder>/<project> - edits/`, `report.md` |
+
+Your source footage is never modified or deleted.
+
+## Ways to use it
+
+### 1. Fully automatic
 
 ```powershell
-npm run edit -- "C:\Users\Adrian\Videos\2026-11-09 21-53-05.mp4"            # fully automatic
-npm run edit -- "C:\...\video.mp4" --review                                  # stop after the plan
-npm run edit -- "C:\...\video.mp4" --go --notes "drop the part about X"      # continue after reading it
+npm run edit -- "C:\Users\Adrian\Videos\2026-11-09 21-53-05.mp4"
 ```
 
-Options: `--format builder|thinker|tutorial|vlog|highlights|music`,
-`--shorts N` / `--no-shorts`, `--notes "max 8 minutes, keep it funny"`,
-`--name`, `--language pt`, `--model`, `--no-deliver`. A folder (or
-several files) becomes one project with sources `a`, `b`, ...
+Runs all seven steps without stopping. Use it when you trust the editor
+with the video. Takes roughly transcription + 10-20 min.
 
-First run on a video transcribes it (about 0.15x its length on this laptop: 6 min for a 44-min video; cached
-afterwards). Then Claude plans and writes the edit, the studio renders it,
-Claude reviews the review sheets and fixes problems (up to two rounds), and
-the results are delivered.
+### 2. Check the plan first
 
-Prefer to work interactively? Open Claude Code in this folder and say
-"edit C:\...\video.mp4" (or "make highlights of ..."). It follows the same
-`edit-video` skill, shows you the plan, and takes changes like "drop #3",
-"shorter", "different music", "more zooms".
+```powershell
+npm run edit -- "C:\...\video.mp4" --review                               # steps 1-3, then stops
+npm run edit -- "C:\...\video.mp4" --go                                   # approve: steps 4-7
+npm run edit -- "C:\...\video.mp4" --go --notes "drop the part about X"   # approve with changes
+```
 
-## Teach it your taste
+Stops after the plan and prints it. Use it for important videos, or when
+you want a say in the story before anything is rendered.
 
-- `profile/creator.md`: who you are, audience, voice, formats, hard rules.
-- `profile/brand.md`: the brand design system for video (colours, type,
-  overlay, thumbnail and wording rules), from the Adrian Lobato Brand System
-- `profile/style.json`: colours, fonts, caption looks, pacing, zoom, music
-  level, per-format defaults.
-- `profile/feedback.md`: your reactions; the newest win. Add one with
-  `npm run feedback -- "<project>" "too many zooms, love the captions"`, or
-  just tell Claude in a session.
-- `formats/*.md`: the editing playbooks (principles, Builder, Thinker,
-  Tutorial, Vlog, Highlights, Music, Short).
+### 3. Talk to it (interactive)
+
+Open Claude Code in any folder and say "edit C:\...\video.mp4", "make
+highlights of ...", or "make 2 shorts from ...". It runs the same steps,
+shows you the plan, and you can steer it as you go: "drop #3", "shorter",
+"different music", "more zooms", "use the other take". Use it when you want
+to work on the edit together.
+
+### 4. Fix a finished edit
+
+```powershell
+npm run edit -- "C:\...\video.mp4" --fix "music too loud, cut the intro"
+```
+
+After watching the result, describe what to change. Claude changes the
+edit, only the videos affected are re-rendered and delivered again (as a
+new file, the old one stays), and the feedback is learned (see below).
+
+### 5. Transcript only
+
+```powershell
+npm run transcribe -- "C:\...\video.mp4"     # -> "video - transcript.txt" beside it
+```
+
+No editing, just a timestamped transcript.
+
+### Options
+
+| Option | What it does |
+|---|---|
+| `--review` / `--go` | Stop after the plan / continue from an approved plan |
+| `--notes "..."` | Instructions for this edit: "max 8 minutes", "keep it funny", "no music" (also learned) |
+| `--fix "..."` | Change a finished edit (also learned) |
+| `--format NAME` | Force a format: `builder`, `thinker`, `tutorial`, `vlog`, `highlights`, `music` (otherwise Claude picks) |
+| `--shorts N` / `--no-shorts` | Make exactly N Shorts / none (otherwise Claude decides, 0-3) |
+| `--language pt` | Force the transcription language (otherwise detected) |
+| `--name NAME` | Project name (default: the file or folder name) |
+| `--model NAME` | Claude model to use for the editing |
+| `--no-deliver` | Keep results in `output/` only |
+
+A folder, or several files, becomes one project (sources `a`, `b`, ...),
+for videos recorded in parts.
+
+## How it learns from you
+
+Just react to the results, any way you like: in a chat ("the intro drags",
+"never put music under code", "love this short"), with `--notes` before an
+edit, or with `--fix` after one. Every time, before replying, the editor:
+
+1. **Logs it** in `profile/feedback.md`, close to your words, including
+   one-off fixes ("drop #3") and praise, because those reveal patterns.
+2. **Works out the general preference** behind it. If you say "always",
+   "never" or "I prefer", or the same kind of note comes up twice, it becomes
+   a standing rule. If it can't tell, it asks: "Should I do this in every video?"
+3. **Files the rule** under a topic (story, pacing, captions, framing, music,
+   Shorts, thumbnails and titles, workflow), updating an existing rule rather
+   than duplicating it. When you contradict an old rule, the newest wins.
+4. **Makes settings automatic.** Preferences that are a setting (pacing,
+   caption size, music volume...) also go into `profile/style.json`, so the
+   renderer applies them every time.
+5. **Spots patterns.** After the same kind of one-off three times, it tells
+   you ("you've cut X three times; I'll do it by default now") and makes it a rule.
+6. **Shows what it learned**: replies end with "Learned: ...", and every new
+   plan has a "From your feedback" section listing the rules it applied.
+
+`profile/feedback.md` overrides everything else. You can read and edit it
+yourself, or log a quick note without editing anything:
+
+```powershell
+npm run feedback -- "<project>" "too many zooms, love the captions"   # filed at the next edit
+```
+
+## What shapes the edit (files you can change)
+
+| File | What it controls |
+|---|---|
+| `profile/feedback.md` | What you've taught it. Overrides everything below. |
+| `profile/creator.md` | Who you are, your audience, voice, formats and hard rules (privacy, consent). |
+| `profile/brand.md` | Your brand design system for video: colours, fonts, overlay and thumbnail rules, how titles and descriptions are worded. |
+| `profile/style.json` | The numbers: colours, fonts, caption looks, pacing, zoom, music level, defaults per format. |
+| `formats/*.md` | The editing playbooks: principles, then Builder, Thinker, Tutorial, Vlog, Highlights, Music, Short. |
 
 ## Music and sound
 
@@ -80,7 +166,6 @@ Prefer to work interactively? Open Claude Code in this folder and say
 ## Other commands
 
 ```powershell
-npm run transcribe -- "video.mp4"        # transcript only -> "video - transcript.txt" beside it
 npm run download -- "<url>"              # download a video with yt-dlp
 npm run studio -- <command> ...          # the studio directly (see below)
 npm test                                 # unit tests
@@ -91,7 +176,7 @@ Studio commands (`python -m studio ...`): `prepare`, `takes`, `frames`,
 `check`, `render [--draft]`, `qa`, `thumbnail`, `publish`, `deliver`,
 `music`, `sfx`, `transcript`, `feedback`. Results print as JSON.
 
-## How it works
+## Under the hood
 
 ```
 edit.js ─ prepare ─> output/<project>/  takes.md (transcript with pauses, fillers, restarts)
@@ -102,11 +187,15 @@ edit.js ─ prepare ─> output/<project>/  takes.md (transcript with pauses, fi
         └ publish + deliver ─> <source folder>/<project> - edits/
 ```
 
-The EDL format is documented in [docs/edl.md](docs/edl.md). Rendering
-extracts each clip once (cached by content, so re-renders after a change are
-quick), joins them losslessly, mixes audio (voice polish, ducked music,
-effects, two-pass loudnorm) and burns captions/overlays in one final encode
-with the best available hardware encoder.
+Claude only makes decisions and writes JSON; everything mechanical
+(transcribing, cutting silences and fillers, rendering, captions, audio,
+loudness) is plain code. The step-by-step procedure Claude follows is
+`.claude/skills/edit-video/SKILL.md`; the EDL format is in
+[docs/edl.md](docs/edl.md). Rendering extracts each clip once (cached, so
+re-renders after a change are quick), joins them losslessly, mixes audio
+(voice polish, ducked music, effects, two-pass loudnorm) and burns
+captions and overlays in one final encode with the best available hardware
+encoder.
 
 ## Limits (honest list)
 

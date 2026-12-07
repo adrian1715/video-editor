@@ -27,7 +27,7 @@ python -m unittest tests.test_tighten -v           # one module
 python -m unittest tests.test_timeline.SnapTests.test_end_inside_word_includes_it
 python tests/smoke_render.py                       # real FFmpeg render of synthetic footage; exits 1 on QA problems
 npm run setup                                      # deps, fonts, sfx, starter music (setup -- --check to only report)
-npm run edit -- "<video>" [--review|--go] [--notes ...]   # full pipeline via headless Claude Code
+npm run edit -- "<video>" [--review|--go] [--notes ...] [--fix ...]   # full pipeline via headless Claude Code
 python -m studio <prepare|takes|frames|check|render|qa|thumbnail|publish|deliver|music|sfx|transcript|feedback> ...
 ```
 

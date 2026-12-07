@@ -19,6 +19,10 @@ publish without touching it.
 4. `formats/principles.md`, then the recipe for the chosen format in `formats/`.
 5. `docs/edl.md`: the EDL you will write.
 
+Then catch up on learning: if the Log in `feedback.md` has entries with no
+`→` (added from the terminal or by hand), interpret and file them now, as in
+"Learn from Adrian" below, before planning.
+
 ## 1. Prepare (skip if `output/<project>/takes.md` exists)
 
 ```
@@ -65,7 +69,14 @@ in 30 seconds:
 ...
 ## ⚠️ Flags
 - 14:20 friend's full name mentioned: kept / cut?
+
+## From your feedback
+- Applied: no music under the code walkthroughs (rule, 3x); fast pacing on shorts (style.json).
 ```
+
+The "From your feedback" section lists every standing preference that
+shaped this plan, so Adrian can see the editor learning (omit it while
+`feedback.md` has none).
 
 Deliverables: one main video (long-form for Builder/Thinker/Tutorial/Vlog,
 the highlights cut for Highlights, the performance for Music) plus 0-3
@@ -159,9 +170,47 @@ and wording rules in `profile/brand.md`. Shorts don't need thumbnails.
 - One line on what was left out.
 
 Invite changes ("drop #3", "shorter", "different music", "more zooms").
-Apply them by editing the EDL and re-rendering. When his feedback reveals
-a lasting preference, append it to `profile/feedback.md`
-(`python -m studio feedback "<project>" "<preference>"`).
+Apply them by editing the EDL and re-rendering, and learn from them (below).
+
+## 8. Learn from Adrian (every time he reacts)
+
+Adrian should never have to say the same thing twice. Whenever he comments
+on a plan, an edit, a thumbnail or a title (in chat, in `--notes`, in a
+`--fix` request, or in `feedback.md` directly), do all of this **before**
+you reply that the change is done:
+
+1. **Log it.** Append one line to the Log in `profile/feedback.md`:
+   `- 2026-12-07 [<project>/<deliverable>] <what he said, close to his words> → <how you read it>; <where it went>`.
+   Log everything, including one-off fixes ("drop #3") and praise ("this
+   short is perfect" → `approved`, with what made it work: pacing, hook,
+   music). One-offs and approvals are how patterns show up later.
+2. **Find the general preference behind it.** "Drop #3" might mean "cut
+   tangents about setup"; "too loud" might mean "music lower under talking".
+   Ask yourself: would he want this in every video, in this format, or only
+   here? If he says "always", "never", "I don't like", "I prefer", or the
+   same kind of note appears twice in the Log, it is a standing preference.
+   If you can't tell, treat it as `once` and ask in your reply: "Should I do
+   this in every video?"
+3. **File standing preferences** under the right heading in "Standing
+   preferences": one clear, specific rule (what to do, when, and why if he
+   gave one), with `(last: <date>, <n>x)`. Update an existing rule instead of
+   adding a near-duplicate; when a new note contradicts an old rule, rewrite
+   the rule (newest wins) and say so in the Log line.
+4. **Make numbers mechanical.** If the preference is a setting the renderer
+   has (pacing, punch zoom, caption style/size/position/words per line,
+   music volume, loudness, SFX on/off, shorts length...), also change it in
+   `profile/style.json` (the `defaults.long|short`, `formats.<format>` or
+   `captions` block it belongs to) and note `style.json: <key>` on the rule.
+   Brand rules go in `brand.md` only if he changes the brand itself.
+5. **Promote patterns.** Every time you file feedback, scan the Log for
+   repeated `once` notes of the same kind (3 or more) and turn them into a
+   rule, telling him: "I noticed you've cut X three times; I'll cut it by
+   default now."
+6. **Tell him what you learned**, in one line at the end of your reply:
+   "Learned: <rule>" or "Logged as a one-off."
+
+When he asks for something the tools can't do, log it under "Workflow" as a
+wish so it can be built later, and say it isn't possible yet.
 
 ## Rules
 
