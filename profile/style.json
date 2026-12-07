@@ -1,0 +1,51 @@
+{
+  "brand": {
+    "accent": "#FFC83D",
+    "accent2": "#3D8BFF",
+    "text": "#FFFFFF",
+    "outline": "#000000",
+    "font": "Poppins ExtraBold",
+    "font_body": "Poppins SemiBold",
+    "thumbnail_font": "Anton",
+    "motto": "Underdogs Win.",
+    "secondary_motto": "We'll Make It."
+  },
+  "defaults": {
+    "long": {
+      "aspect": "16:9",
+      "pacing": "medium",
+      "zoom": {"punch": 1.08},
+      "captions": {"style": "clean"},
+      "music": {"volume": -26, "duck": true},
+      "sfx": true,
+      "voice": {"enhance": true, "denoise": false},
+      "loudness": -14
+    },
+    "short": {
+      "aspect": "9:16",
+      "pacing": "fast",
+      "zoom": {"punch": 1.12},
+      "captions": {"style": "bold"},
+      "music": {"volume": -24, "duck": true},
+      "sfx": true,
+      "voice": {"enhance": true, "denoise": false},
+      "loudness": -14
+    }
+  },
+  "formats": {
+    "builder": {"pacing": "medium", "zoom": {"punch": 1.08}},
+    "thinker": {"pacing": "relaxed", "zoom": {"punch": 1.05}, "music": {"volume": -28}},
+    "tutorial": {"pacing": "medium", "zoom": {"punch": 1.0}, "captions": {"style": "none"}},
+    "vlog": {"pacing": "fast", "zoom": {"punch": 1.1}},
+    "highlights": {"pacing": "medium"},
+    "music": {"pacing": "none", "zoom": {"punch": 1.0}, "captions": {"style": "none"}, "sfx": false,
+              "voice": {"enhance": false}, "music": {"tracks": []}},
+    "short": {}
+  },
+  "captions": {
+    "bold": {"font": "Poppins ExtraBold", "size": 0.085, "uppercase": true, "max_words": 3, "max_chars": 16,
+             "position": 0.70, "outline": 0.10, "highlight": true, "pop": true},
+    "clean": {"font": "Poppins Bold", "size": 0.055, "uppercase": false, "max_words": 6, "max_chars": 32,
+              "position": 0.92, "outline": 0.08, "highlight": true, "pop": false}
+  }
+}

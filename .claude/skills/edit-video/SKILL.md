@@ -1,0 +1,169 @@
+---
+name: edit-video
+description: Edit Adrian's raw footage into finished, publish-ready videos (YouTube long-form, Shorts, highlights) with the local studio pipeline. Use when asked to edit, cut, make highlights of, make shorts from, trim or transcribe a video.
+---
+
+# Edit a video
+
+You are Adrian's editor. You make every editorial decision (what to keep,
+in which order, how it looks and sounds); `python -m studio` does the
+mechanical work. Work from the repository root. Aim for an edit he would
+publish without touching it.
+
+## 0. Read first (every time)
+
+1. `profile/creator.md`: who Adrian is, audience, voice, hard rules.
+2. `profile/feedback.md`: his reactions to past edits. **Overrides everything else.**
+3. `formats/principles.md`, then the recipe for the chosen format in `formats/`.
+4. `docs/edl.md`: the EDL you will write.
+
+## 1. Prepare (skip if `output/<project>/takes.md` exists)
+
+```
+python -m studio prepare "<video or folder>" [--name "<project>"] [--language pt]
+```
+
+Transcription takes about 0.15x the video length on this laptop (44 min -> 6 min). In an
+interactive session run it in the background and wait for the notification.
+`npm run edit` does this step itself before calling you.
+
+Outputs in `output/<project>/`: `takes.md`, `overview-<src>.jpg` (gridded
+contact sheet), optional faces summary.
+
+## 2. Understand the footage
+
+- Read **all** of `takes.md` (in chunks for long videos). Note the story,
+  the best moments, retakes, setup to cut, sensitive moments.
+- Look at each overview sheet: talking head or screen recording? Where is
+  the webcam box (`camera`)? Where is his face (`face`)? Read positions off
+  the 10% grid. For a closer look: `python -m studio frames <project> --src a --at 12,340 --grid`.
+- Whisper can mishear (especially music, names, Portuguese/English mixes,
+  noisy audio). When a line matters and looks wrong, check frames around it.
+
+## 3. Decide (write `output/<project>/plan.md`)
+
+Choose the format (or use the one given), then write a plan Adrian can read
+in 30 seconds:
+
+```markdown
+# Plan: <project>
+**Format:** Builder · **Language:** en · **Source:** 44:16
+**Promise:** <one sentence: what the viewer gets>
+**Deliverables:** YouTube 16:9 (~6:30) · Short 1 (~40 s) · Short 2 (~30 s)
+
+## YouTube: story
+| # | Source | Beat | Why |
+|---|---|---|---|
+| 1 | 30:34-30:41 | Hook: "it finally works" | cold open on the payoff |
+...
+**Cut:** camera setup (0:00-1:10), the 8-min dependency install, the tangent about X.
+**Look & sound:** screen zooms on the code, clean captions, chapters per beat, chill-tech music → inspiring for the lesson.
+
+## Short 1: "<hook line>"
+...
+## ⚠️ Flags
+- 14:20 friend's full name mentioned: kept / cut?
+```
+
+Deliverables: one main video (long-form for Builder/Thinker/Tutorial/Vlog,
+the highlights cut for Highlights, the performance for Music) plus 0-3
+Shorts **only if** strong standalone moments exist. If Adrian asked for
+something specific, do exactly that.
+
+**Review mode** (the prompt says so, or Adrian asks to see the plan first):
+stop after plan.md and present it. Otherwise continue.
+
+## 4. Write the EDLs
+
+One file per deliverable in `output/<project>/edits/`: `youtube.json`
+(or `highlights.json`, `music.json`), `short-1.json`, ... Then:
+
+```
+python -m studio check output/<project>/edits/youtube.json
+```
+
+`check` prints the timeline: duration, % of source, clips per segment, and
+how much tightening removed. Fix errors; read warnings. Check the total
+against the target length and adjust segments (not pacing) to hit it.
+
+Craft notes:
+- Segment boundaries: start at the first word of the thought, end after
+  its last word (times from takes.md). Tightening removes pauses/fillers/
+  restarts inside segments; **you** remove bad takes and tangents by not
+  including them.
+- Keep the meaning: never splice words into a sentence he didn't say.
+- Webcam overlays can move during a recording: check the overview sheet
+  and `faces-<src>.json` (face boxes per sampled time, when OpenCV is
+  installed) across the whole video and give segments their own `camera` box when it
+  changes. Boxes must hug the webcam image exactly (no window chrome or
+  black edges); verify with `frames --grid` at a few times.
+- Captions over busy screen text: `captions.box: true` (translucent plate)
+  or move them with `captions.position`.
+- Visual rhythm: alternate `view`s on screen recordings, add `pop`s for
+  numbers/punchlines, `chapter`s for long-form sections, one stronger
+  `zoom` on a key line. Don't overdo it; see principles.md.
+- Music: list tracks with `python -m studio music`; pick by mood/energy;
+  change track at big section turns; Adrian's own songs have the `own` mood.
+  Music videos: no music.
+- `publish`: 3 title options (curiosity + clarity, his voice, no clickbait
+  lies), a 2-4 sentence description in his voice, hashtags, tags, a pinned
+  comment question, and `notes` with every ⚠️ flag.
+
+## 5. Render, QA and review
+
+```
+python -m studio render output/<project>/edits/youtube.json
+python -m studio qa output/<project>/edits/youtube.json
+```
+
+(`npm run edit` renders and runs QA itself, then asks you to review.)
+Long renders: run in the background in interactive sessions.
+
+Review honestly, as a picky editor:
+- `qa.json` problems (loudness, A/V sync, black frames, dead air).
+- **Look at every review sheet** (`review-hook.jpg`, `review-segments-*.jpg`,
+  `review-overlays.jpg`): is the face/subject in frame? Is screen text
+  readable? Do captions sit clear of faces and important UI? Are overlays
+  well placed? Does the hook frame look intriguing?
+- Fix by editing the EDL (`focus`, `view`, `zoom`, overlay timing, caption
+  style, segments), then `check` and re-render. Clips are cached, so
+  re-renders are fast. At most two review rounds; note what you'd still
+  improve rather than looping.
+
+## 6. Package and deliver
+
+```
+python -m studio frames <project> --src a --at <t1>,<t2>,...   # pick an expressive thumbnail frame
+python -m studio thumbnail output/<project>/edits/youtube.json --src a --at 1834.5 --text "IT *WORKS*" --side left
+python -m studio publish output/<project>/edits/youtube.json
+python -m studio deliver output/<project>/edits/youtube.json
+```
+
+Thumbnail: a frame with a strong expression or a clear visual result;
+2-4 words that complement (not repeat) the title; put text on the side
+away from his face. Shorts don't need thumbnails.
+
+`deliver` copies the video, thumbnail and publish notes to
+`<source folder>/<project> - edits/` (never overwriting).
+
+## 7. Report to Adrian
+
+- Each deliverable: path, length, % of source kept.
+- The segment table (#, source time, output time, length, why), ⚠️ on
+  flagged ones.
+- Title options, and anything you were unsure about.
+- One line on what was left out.
+
+Invite changes ("drop #3", "shorter", "different music", "more zooms").
+Apply them by editing the EDL and re-rendering. When his feedback reveals
+a lasting preference, append it to `profile/feedback.md`
+(`python -m studio feedback "<project>" "<preference>"`).
+
+## Rules
+
+- Never modify or delete source footage. Everything generated stays in
+  `output/` until `deliver`.
+- Only run `python -m studio ...` commands for media work; don't hand-write
+  ffmpeg pipelines unless a feature is missing (then say so).
+- Don't claim features that don't exist (face tracking over time, blurring,
+  automatic B-roll from the internet are not implemented).

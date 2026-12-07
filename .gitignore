@@ -1,6 +1,4 @@
 node_modules/
-bin/
-models/
 output/
 downloads/
 samples/
@@ -8,3 +6,14 @@ samples/
 .env
 __pycache__/
 *.pyc
+# Downloaded / generated assets (npm run setup recreates them)
+assets/fonts/
+assets/sfx/
+assets/models/
+assets/music/library/
+# Adrian's own songs stay local
+assets/music/own/*
+!assets/music/own/README.md
+# Old whisper.cpp binaries/models (no longer used; safe to delete)
+bin/
+models/

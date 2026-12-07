@@ -1,0 +1,9 @@
+# Word-level local speech recognition. PyAV 16 pinned: faster-whisper 1.2.1 breaks on PyAV 19.
+faster-whisper==1.2.1
+av==16.1.0
+Pillow>=10
+numpy>=1.24
+# Video downloads (npm run download)
+yt-dlp
+# Optional: automatic face finding for vertical crops
+# opencv-python-headless

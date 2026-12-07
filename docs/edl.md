@@ -1,0 +1,111 @@
+# EDL reference (`output/<project>/edits/<id>.json`)
+
+One file per deliverable (`youtube.json`, `short-1.json`, ...). Claude writes
+it; `python -m studio check` validates it; `render` makes the video. Unset
+fields come from `profile/style.json` (`defaults.long` or `defaults.short`
+by aspect, then `formats.<format>`).
+
+All times in segments and overlays are **source seconds** (as printed in
+`takes.md`), except `out`, which is output-timeline seconds. Boxes and
+points are **normalized 0-1** fractions of the source frame (read them off
+the gridded overview sheets).
+
+```json
+{
+  "title": "I Built a Chrome Extension in 7 Days",
+  "format": "builder",
+  "aspect": "16:9",
+  "pacing": "medium",
+
+  "camera": {"a": [0.74, 0.70, 0.24, 0.27]},
+  "screen": {"a": [0.0, 0.0, 1.0, 1.0]},
+  "face":   {"a": [0.52, 0.38]},
+
+  "segments": [
+    {"src": "a", "start": 1834.20, "end": 1841.90, "note": "cold open: it finally works", "zoom": 1.25},
+    {"src": "a", "start": 12.40, "end": 58.10, "note": "context: why Producer", "transition": "whoosh"},
+    {"src": "a", "start": 402.00, "end": 471.30, "note": "attempt", "view": "screen", "focus": [0.3, 0.4], "zoom": 1.6},
+    {"src": "a", "start": 980.50, "end": 1010.00, "note": "reaction", "view": "cam"}
+  ],
+
+  "captions": {"style": "clean", "emphasis": ["zero", "users"]},
+  "overlays": [
+    {"type": "chapter", "text": "The idea", "src": "a", "at": 12.4},
+    {"type": "pop", "text": "0 USERS", "src": "a", "at": 1102.3, "duration": 1.5},
+    {"type": "lower", "text": "Producer · Chrome extension", "src": "a", "at": 20.0},
+    {"type": "image", "file": "C:/Users/Adrian/Pictures/stats.png", "src": "a", "at": 1105.0, "duration": 3, "position": "center"},
+    {"type": "title", "text": "Underdogs Win.", "out": 412.0, "duration": 2.5}
+  ],
+
+  "music": {"tracks": [
+    {"track": "aitech", "from": 0, "to": 180},
+    {"track": "inspired", "from": 180, "volume": -27}
+  ]},
+  "sfx": true,
+
+  "publish": {
+    "titles": ["I Built a Chrome Extension in 7 Days. Nobody Used It.", "..."],
+    "description": "2-4 sentences in Adrian's voice...",
+    "hashtags": ["buildinpublic", "coding"],
+    "tags": ["chrome extension", "devlog"],
+    "pinned_comment": "What should I build next?",
+    "notes": ["⚠️ 14:20 mentions a friend's name: check they're OK with it"]
+  }
+}
+```
+
+## Top level
+
+| Field | Meaning |
+|---|---|
+| `title` | Deliverable name; the delivered file is `<title>.mp4` |
+| `format` | `builder`, `thinker`, `tutorial`, `vlog`, `highlights`, `music`, `short`: selects defaults from style.json |
+| `aspect` | `16:9` (default), `9:16` (makes it a short), `1:1`, `4:5` |
+| `resolution` | Short side in px (default 1080) |
+| `fps` | Output frame rate (default: source rate snapped to 24/25/30/50/60) |
+| `pacing` | Tightening inside segments: `fast`, `medium`, `relaxed`, `none` |
+| `zoom.punch` | Zoom used on every other jump cut (1.0 disables punch-ins) |
+| `camera.<src>` | Webcam box `[x, y, w, h]` in a screen recording (needed for `cam`/`split`) |
+| `screen.<src>` | Screen area `[x, y, w, h]` (default whole frame) |
+| `face.<src>` | Usual face centre `[x, y]`; default focus for crops of `full` |
+| `split.ratio` | Top share of `split` view (default 0.5) |
+| `captions.style` | `bold` (shorts), `clean` (long-form), `none`; `emphasis`: words always in accent colour |
+| `captions.box` / `position` / `size` | Translucent plate behind captions (use over busy screens) / vertical position 0-1 / size as fraction of the short side. In `split` views captions sit on the seam automatically |
+| `music.tracks` | Cues: `track` (id from `python -m studio music`, or a file path), `from`/`to` (output seconds; `to` omitted = end), `volume` (dB, default from style), `offset` (start position inside the track) |
+| `music.duck` | Lower music under speech (default true) |
+| `sfx` | Whoosh on `transition: whoosh`, pop on pop/title/image overlays (default true) |
+| `voice.enhance` / `voice.denoise` | Gentle high-pass + compression / FFT denoise |
+| `loudness` | Integrated LUFS target (default -14; `null` leaves levels alone) |
+| `publish` | Titles, description, hashtags, tags, pinned comment, notes: written to publish.md |
+
+## Segments (in output order)
+
+| Field | Meaning |
+|---|---|
+| `src` | Source id (`a`, `b`, ... as in takes.md); default `a` |
+| `start`, `end` | Source seconds; snapped to word boundaries automatically |
+| `note` | Why this segment is here (shown in reports) |
+| `view` | `full` (default), `cam` (webcam box), `screen` (screen box), `split` (screen over webcam), `fit` (whole frame over blurred fill) |
+| `focus` | `[x, y]` centre of the crop within the view's region |
+| `zoom` | Fixed zoom for the whole segment (disables punch alternation) |
+| `pacing` | Override tightening for this segment |
+| `keep_pauses` | `true` = no tightening (music, emotional beats) |
+| `transition` | `cut` (default), `whoosh` (sound + hard cut), `fade` (from black) |
+| `camera` / `screen` | Per-segment `[x, y, w, h]` boxes overriding the top-level ones (the webcam overlay can move mid-recording) |
+
+## Overlays
+
+| `type` | Look | Fields |
+|---|---|---|
+| `title` | Big centred text, pops in | `text` |
+| `pop` | Accent-coloured punch text, top centre | `text` (1-3 words) |
+| `chapter` | Accent label top-left; also a YouTube chapter | `text`, optional `title` (chapter name if different), `show: false` for description-only |
+| `lower` | Name/label box bottom-left | `text` |
+| `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left` |
+| `video` | B-roll overlay (muted) | `file`, `from` (seconds into that file), `position` |
+
+Timing: `src` + `at` (source seconds; if that moment was tightened away it
+snaps to the next kept moment) or `out` (output seconds). `duration`
+defaults: title 2.5, pop 1.6, chapter 3, lower 4, image/video 3.
+`sfx: "none"` silences an overlay's pop; `sfx: "whoosh"`/`"ding"`/`"click"`
+picks another effect from assets/sfx/.

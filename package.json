@@ -1,24 +1,19 @@
 {
-  "name": "video-highlights",
-  "version": "1.0.0",
-  "description": "Local, free video highlights pipeline: FFmpeg + whisper.cpp",
+  "name": "video-editor",
+  "version": "2.0.0",
+  "description": "Autonomous video editor: Claude Code makes the editorial calls, a local FFmpeg + faster-whisper studio does the work",
   "private": true,
   "license": "MIT",
   "engines": { "node": ">=18" },
   "scripts": {
-    "creator": "node editor.js",
-    "test": "node editor.js test",
+    "edit": "node edit.js",
     "setup": "node setup.js",
-    "transcribe": "node transcribe-mode.js",
-    "transcribe:legacy": "node transcribe.js",
-    "cut": "node cut.js",
-    "silence": "node silence.js",
+    "studio": "python -m studio",
+    "prepare-video": "python -m studio prepare",
+    "transcribe": "node transcribe.js",
+    "feedback": "python -m studio feedback",
+    "music": "python -m studio music",
     "download": "node download.js",
-    "edit": "node auto-edit.js",
-    "highlights": "node auto-edit.js highlights",
-    "youtube": "node auto-edit.js youtube",
-    "shorts": "node auto-edit.js shorts",
-    "project": "node auto-edit.js project",
-    "setup:local": "node editor.js install-asr"
+    "test": "python -m unittest discover -s tests -t . -v"
   }
 }
