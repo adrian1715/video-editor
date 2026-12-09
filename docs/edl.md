@@ -65,6 +65,8 @@ the gridded overview sheets).
 | `fps` | Output frame rate (default: source rate snapped to 24/25/30/50/60) |
 | `pacing` | Tightening inside segments: `fast`, `medium`, `relaxed`, `none` |
 | `zoom.punch` | Zoom used on every other jump cut (1.0 disables punch-ins) |
+| `cam.zoom` | Extra zoom for `cam` views and the webcam half of `split`, centred on `face` (style: 1.25 long, 1.15 shorts) so the shot is about Adrian, not the room |
+| `dead_air` | `true` (default): words are trimmed to audible speech before tightening, so pauses Whisper folded into words get cut too |
 | `camera.<src>` | Webcam box `[x, y, w, h]` in a screen recording (needed for `cam`/`split`) |
 | `screen.<src>` | Screen area `[x, y, w, h]` (default whole frame) |
 | `face.<src>` | Usual face centre `[x, y]`; default focus for crops of `full` |
@@ -90,6 +92,8 @@ the gridded overview sheets).
 | `zoom` | Fixed zoom for the whole segment (disables punch alternation) |
 | `pacing` | Override tightening for this segment |
 | `keep_pauses` | `true` = no tightening (music, emotional beats) |
+| `cut` | `[[start, end], ...]` source ranges to remove inside the segment: a mispronounced word before its correction, a mumble `check` lists under `long_words`. Words centred in a range are dropped; cuts land between words |
+| `grade` | Colour grade: `bw` (black and white with grain: backstage, behind the scenes) or `sad` (darker, colder, washed out: setbacks, sad music) |
 | `transition` | `cut` (default), `whoosh` (sound + hard cut), `fade` (from black) |
 | `camera` / `screen` | Per-segment `[x, y, w, h]` boxes overriding the top-level ones (the webcam overlay can move mid-recording) |
 
@@ -101,14 +105,31 @@ the gridded overview sheets).
 | `pop` | Voice-blue punch text (Archivo Black), top centre | `text` (1-3 words) |
 | `chapter` | Mono label (JetBrains Mono, voice blue on a dark plate) top-left; also a YouTube chapter | `text`, optional `title` (chapter name if different), `show: false` for description-only |
 | `lower` | Name/label on a brand-blue plate, bottom-left | `text` |
-| `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left` |
+| `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left`; `size`: share of the output width (logos ~0.18-0.25) |
 | `video` | B-roll overlay (muted) | `file`, `from` (seconds into that file), `position` |
+| `list` | Numbered list that builds up on one side | `items`: `[{"text": "Likes", "at": source seconds}]`, optional `title`, `position`: `left` (default) or `right`; `duration` (default 5) is the whole list's time on screen |
 
 Timing: `src` + `at` (source seconds; if that moment was tightened away it
 snaps to the next kept moment) or `out` (output seconds). `duration`
 defaults: title 2.5, pop 1.6, chapter 3, lower 4, image/video 3.
 `sfx: "none"` silences an overlay's pop; `sfx: "whoosh"`/`"ding"`/`"click"`
 picks another effect from assets/sfx/.
+
+A `pop` may contain emojis (`"We need *Apple* 🙏🍎"`); it is then drawn as a
+picture so they appear in colour.
+
+Logos: `python -m studio logo "Tinder"` saves a logo card to
+`assets/logos/tinder.png` (from Wikidata/Wikimedia; `--id Q...` for an
+ambiguous name). Look at the file before using it. Use it as an `image`
+overlay with `position: right` (or `left`, away from the face) and `size: 0.2`.
+
+Framing rules the renderer enforces: a crop of `full`/`screen` (and the top
+of `split`) never shows only part of the webcam overlay; it is moved until
+the webcam is fully in frame or out of it, and `check` says
+`framing: crop moved...` on that segment so you can confirm the shot still
+shows what you meant. `check` also lists `long_words` per segment: words
+held over a second (a drawn-out "sooo", a mumble). Cut them with `cut` or
+move the segment edge.
 
 Text overlays follow `profile/brand.md`: title, pop and chapter text is set
 uppercase automatically, and `*word*` sets one keyword in the voice blue

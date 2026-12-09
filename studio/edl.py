@@ -9,12 +9,12 @@ import copy
 import math
 from pathlib import Path
 
-from . import media, project as projects, tighten
+from . import layout, media, project as projects, silence, tighten
 
 STYLE_FILE = media.ROOT / 'profile' / 'style.json'
 VIEWS = {'full', 'cam', 'screen', 'split', 'fit'}
 ASPECTS = {'16:9': (16, 9), '9:16': (9, 16), '1:1': (1, 1), '4:5': (4, 5)}
-OVERLAY_TYPES = {'title', 'pop', 'chapter', 'lower', 'image', 'video'}
+OVERLAY_TYPES = {'title', 'pop', 'chapter', 'lower', 'image', 'video', 'list'}
 TRANSITIONS = {'cut', 'whoosh', 'fade'}
 
 
@@ -94,6 +94,13 @@ def validate(edl, project):
             box = seg.get(box_kind)
             if box is not None and not _valid_box(box):
                 errors.append(f'{where}: {box_kind} must be [x, y, w, h] with values 0-1')
+        if seg.get('grade') not in (None, 'none', *layout.GRADES):
+            errors.append(f'{where}: grade must be one of {", ".join(sorted(layout.GRADES))} (or omitted)')
+        for r in seg.get('cut') or []:
+            if not (isinstance(r, list) and len(r) == 2 and all(isinstance(v, (int, float)) for v in r) and r[0] < r[1]):
+                errors.append(f'{where}: cut must be a list of [start, end] source-second ranges')
+            elif not (start <= r[0] and r[1] <= end):
+                warnings.append(f'{where}: cut {r} is outside the segment ({start}-{end}), so it does nothing')
         if seg.get('transition', 'cut') not in TRANSITIONS:
             errors.append(f'{where}: transition must be one of {", ".join(sorted(TRANSITIONS))}')
         for j, other in enumerate(segments[:i]):
@@ -104,6 +111,10 @@ def validate(edl, project):
             errors.append(f'overlay {i + 1}: type must be one of {", ".join(sorted(OVERLAY_TYPES))}')
         if 'at' not in ov and 'out' not in ov:
             errors.append(f'overlay {i + 1}: needs "at" (source seconds, with "src") or "out" (output seconds)')
+        if ov.get('type') == 'list' and not (ov.get('items') and all(item.get('text') for item in ov['items'])):
+            errors.append(f'overlay {i + 1}: a list needs "items": [{{"text": "...", "at": source seconds}}]')
+        if ov.get('type') == 'image' and ov.get('size') is not None and not 0.05 <= float(ov['size']) <= 1:
+            errors.append(f'overlay {i + 1}: size is a share of the output width, 0.05-1')
         if ov.get('type') in ('image', 'video') and not Path(ov.get('file', '')).exists():
             errors.append(f'overlay {i + 1}: file not found: {ov.get("file")}')
     for box_kind in ('camera', 'screen'):
@@ -134,17 +145,25 @@ def build_timeline(edl, project):
     fps = output_fps(edl, project)
     punch = (edl.get('zoom') or {}).get('punch') or 1.0
     clips, out_time, notes = [], 0.0, []
+    voiced = {}
     for index, seg in enumerate(edl['segments']):
         sid = seg.get('src', 'a')
         source = project['sources'][sid]
-        words = projects.words(project, sid)
+        if sid not in voiced:
+            # Words trimmed to audible speech, so pauses whisper folded into words are cut too.
+            quiet = silence.quiet_ranges(source) if edl.get('dead_air', True) else []
+            voiced[sid] = silence.voiced_words(projects.words(project, sid), quiet)
+        words = voiced[sid]
         start, end = snap(words, seg['start'], 'start'), snap(words, seg['end'], 'end')
         end = min(end, source['duration'])
         if (start, end) != (seg['start'], seg['end']):
             notes.append(f'segment {index + 1}: snapped to word boundaries {start:.2f}-{end:.2f}')
         pacing = seg.get('pacing', edl.get('pacing', 'medium'))
         language = source.get('language') or 'en'
-        pieces = tighten.tighten(words, start, end, pacing, language) if not seg.get('keep_pauses') else [(start, end)]
+        cuts = [(snap(words, a, 'start'), snap(words, b, 'end')) for a, b in seg.get('cut') or []]
+        if seg.get('keep_pauses'):
+            pacing = 'none'
+        pieces = tighten.tighten(words, start, end, pacing, language, drop=cuts)
         for piece_index, (s, e) in enumerate(pieces):
             frames = round((e - s) * fps)
             if frames < 1:
@@ -157,11 +176,30 @@ def build_timeline(edl, project):
                 'segment': index, 'src': sid, 'start': round(s, 3), 'end': round(s + frames / fps, 3),
                 'out': round(out_time, 4), 'duration': round(frames / fps, 4),
                 'view': seg.get('view', 'full'), 'focus': seg.get('focus'), 'zoom': float(zoom),
-                'camera': seg.get('camera'), 'screen': seg.get('screen'),
+                'camera': seg.get('camera'), 'screen': seg.get('screen'), 'grade': seg.get('grade'),
                 'transition': seg.get('transition', 'cut') if piece_index == 0 else 'cut',
             })
             out_time += frames / fps
-    return {'fps': fps, 'size': output_size(edl), 'duration': round(out_time, 3), 'clips': clips, 'notes': notes}
+    size = output_size(edl)
+    for clip in clips:
+        if layout.framing(clip, edl, project['sources'][clip['src']], size)['moved']:
+            clip['framing_moved'] = True
+    hesitations = {}
+    for index, seg in enumerate(edl['segments']):
+        sid = seg.get('src', 'a')
+        mine = [c for c in clips if c['segment'] == index]
+        long_words = [w for w in voiced.get(sid, []) if w['text'] and _hesitation(w)
+                      and any(c['start'] <= (w['start'] + w['end']) / 2 <= c['end'] for c in mine)]
+        if long_words:
+            hesitations[index] = long_words
+    return {'fps': fps, 'size': size, 'duration': round(out_time, 3), 'clips': clips, 'notes': notes,
+            'hesitations': {str(k): [[w['start'], w['end'], w['text']] for w in v] for k, v in hesitations.items()}}
+
+
+def _hesitation(word):
+    """A word held far longer than it takes to say: usually a drawn-out "sooo" or a mumble whisper folded in."""
+    duration = word['end'] - word['start']
+    return duration > 1.0 and duration > 0.35 + 0.12 * len(word['text'])
 
 
 def to_output(timeline, src, t, snap_forward=True):
@@ -190,6 +228,11 @@ def summary(edl, project, timeline):
         rows.append({'#': index + 1, 'src': seg.get('src', 'a'), 'start': seg['start'], 'end': seg['end'],
                      'out_at': media.clock(mine[0]['out']), 'kept': round(kept, 1), 'tightened': round(span - kept, 1),
                      'cuts': len(mine) - 1, 'note': seg.get('note', '')})
+        if any(c.get('framing_moved') for c in mine):
+            rows[-1]['framing'] = 'crop moved so the webcam is fully in or out of frame: check focus/zoom still show the right thing'
+        held = (timeline.get('hesitations') or {}).get(str(index))
+        if held:
+            rows[-1]['long_words'] = [f'{a:.2f}-{b:.2f} "{t}"' for a, b, t in held]
     return {'edit': edl['id'], 'title': edl.get('title'), 'aspect': edl['aspect'], 'size': timeline['size'],
             'fps': timeline['fps'], 'duration': media.clock(timeline['duration'], 1), 'seconds': timeline['duration'],
             'percent_of_source': round(100 * timeline['duration'] / max(source_total, 1), 1),

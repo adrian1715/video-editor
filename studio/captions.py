@@ -7,10 +7,11 @@ are extra events in the same file, so a single `ass` filter burns everything.
 """
 import re
 
-from . import edl as edls, project as projects
+from . import cards, edl as edls, project as projects
 
 CAPTION_OVERRIDES = {'box', 'position', 'size', 'uppercase', 'max_words', 'max_chars', 'highlight', 'pop'}
 DEFAULT_DURATION = {'title': 2.5, 'pop': 1.6, 'chapter': 3.0, 'lower': 4.0}
+LIST_DURATION = 5.0
 
 
 def ass_color(hex_color, alpha=0):
@@ -193,8 +194,13 @@ def overlay_events(edl, timeline, brand=None):
     events = []
     for overlay in edl.get('overlays') or []:
         kind = overlay.get('type')
+        if kind == 'list' and overlay.get('show') is not False:
+            events += list_events(overlay, timeline, brand)
+            continue
         if kind not in DEFAULT_DURATION or overlay.get('show') is False:
             continue
+        if kind == 'pop' and cards.has_emoji(overlay.get('text')):
+            continue   # drawn as a picture by the renderer
         start = overlay_time(overlay, timeline)
         if start is None:
             continue
@@ -207,4 +213,39 @@ def overlay_events(edl, timeline, brand=None):
             'lower': '{\\fad(200,250)}',
         }[kind]
         events.append(f'Dialogue: 2,{ass_time(start)},{ass_time(end)},{kind.capitalize()},,0,0,0,,{animation}{text}')
+    return events
+
+
+def list_events(overlay, timeline, brand):
+    """A list that builds up: the heading, then each numbered item as he says it, down one side."""
+    start = overlay_time(overlay, timeline)
+    if start is None:
+        return []
+    end = min(start + float(overlay.get('duration', LIST_DURATION)), timeline['duration'])
+    W, H = timeline['size']
+    size = round(min(W, H) * 0.065)
+    step = round(size * 1.5)
+    right = overlay.get('position') == 'right'
+    x = round(W * 0.68) if right else round(W * 0.05)
+    y = round(H * 0.28)
+    fade = '\\fad(120,200)'
+    rows = []
+    if overlay.get('title'):
+        label = escape(overlay['title'].upper())
+        rows.append((start, f'{{\\fs{round(size * 0.65)}\\c{ass_color(brand["text"])}}}{label}'))
+    for number, item in enumerate(overlay.get('items') or [], 1):
+        at = start
+        if 'at' in item:
+            at = edls.to_output(timeline, overlay.get('src', 'a'), float(item['at']))
+        if at is None:
+            continue
+        text = (f'{{\\fs{size}\\c{ass_color(brand["accent"])}}}{number}  '
+                f'{{\\c{ass_color(brand["text"])}}}{escape(item["text"].upper())}')
+        rows.append((at, text))
+    events = []
+    for line, (at, text) in enumerate(rows):
+        if at >= end:
+            continue
+        place = f'{{\\an4\\pos({x},{y + line * step}){fade}}}'
+        events.append(f'Dialogue: 2,{ass_time(at)},{ass_time(end)},Pop,,0,0,0,,{place}{text}')
     return events

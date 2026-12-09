@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import analyze, audio, edl as edls, faces, frames, media, project as projects, publish, qa, render, sfx, thumbnail, transcribe
+from . import analyze, audio, edl as edls, faces, frames, logos, media, project as projects, publish, qa, render, sfx, thumbnail, transcribe
 
 
 def emit(data):
@@ -130,6 +130,10 @@ def cmd_transcript(args):
     emit({'transcripts': written})
 
 
+def cmd_logo(args):
+    emit(logos.fetch(args.name, entity=args.id, force=args.force))
+
+
 def cmd_feedback(args):
     path = media.ROOT / 'profile' / 'feedback.md'
     stamp = datetime.date.today().isoformat()
@@ -193,6 +197,12 @@ def main(argv=None):
     p = sub.add_parser('transcript', help='export a plain transcript beside the source')
     p.add_argument('project')
     p.set_defaults(func=cmd_transcript)
+
+    p = sub.add_parser('logo', help='fetch a brand logo card (assets/logos/) for image overlays')
+    p.add_argument('name', help='brand or product, e.g. "Tinder", "Microsoft Word"')
+    p.add_argument('--id', help='Wikidata id (Q...) when the name is ambiguous')
+    p.add_argument('--force', action='store_true', help='fetch again even if cached')
+    p.set_defaults(func=cmd_logo)
 
     p = sub.add_parser('feedback', help='record a preference in profile/feedback.md')
     p.add_argument('project')

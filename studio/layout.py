@@ -3,7 +3,27 @@
 All boxes and points in EDLs are normalized (0-1) to the source frame, so they
 work at any resolution. Crops always *cover* the output (no black bars),
 except `fit`, which shows the whole region over a blurred copy of itself.
+
+Two framing rules are enforced here rather than left to each EDL:
+- `cam` crops (and the webcam half of `split`) zoom in by `cam.zoom` and
+  centre on the face, so the picture is about Adrian, not his room.
+- a crop of the screen never shows only part of the webcam overlay: it is
+  nudged until the webcam is either (almost) all in frame or out of it.
 """
+
+# Colour grades a segment can ask for (`grade`). Applied after scaling.
+GRADES = {
+    # Black and white with a little film grain: behind-the-scenes, flashbacks.
+    'bw': 'hue=s=0,eq=contrast=1.12:brightness=-0.02,noise=alls=7:allf=t,vignette=angle=PI/5',
+    # Darker, colder, washed out: the sad part of a story.
+    'sad': ('eq=saturation=0.35:contrast=1.05:brightness=-0.07:gamma=0.9,'
+            'colorbalance=rs=-0.08:gs=-0.02:bs=0.10:rm=-0.06:bm=0.08:rh=-0.04:bh=0.05,vignette=angle=PI/3.5'),
+}
+
+# The webcam is "shown" when at least this much of it is in frame, and "not shown" below CAM_HIDDEN.
+CAM_SHOWN = 0.85
+CAM_HIDDEN = 0.005
+HEADROOM = 0.05   # cam crops centre slightly above the face, so there is room above the head
 
 
 def even(value):
@@ -40,42 +60,133 @@ def crop(rect):
     return f'crop={w}:{h}:{x}:{y}'
 
 
-def clip_filter(clip, edl, source, size, fps):
-    """Filter graph from input [0:v] to output [v] for one clip."""
-    W, H = size
-    sw, sh = source['width'], source['height']
+def visible_share(rect, box):
+    """Share (0-1) of pixel box [x, y, w, h] that falls inside crop rect (w, h, x, y)."""
+    w, h, x, y = rect
+    bx, by, bw, bh = box
+    overlap_w = max(0.0, min(x + w, bx + bw) - max(x, bx))
+    overlap_h = max(0.0, min(y + h, by + bh) - max(y, by))
+    return overlap_w * overlap_h / max(bw * bh, 1e-9)
+
+
+def avoid_partial_camera(rect, region, camera):
+    """Move a crop the least possible so the webcam box is fully in it or fully out of it.
+
+    Returns (rect, moved). If no position inside the region works, the crop is left alone.
+    """
+    if not camera:
+        return rect, False
+    share = visible_share(rect, camera)
+    if share <= CAM_HIDDEN or share >= CAM_SHOWN:
+        return rect, False
+    w, h, x, y = rect
+    rx, ry, rw, rh = region
+    cx, cy, cw, ch = camera
+    min_x, max_x = rx, rx + rw - w
+    min_y, max_y = ry, ry + rh - h
+    candidates = []
+    # Leave the webcam out: move left, right, up or down, one axis at a time.
+    for new_x in (cx - w - 1, cx + cw + 1):
+        candidates.append((new_x, y))
+    for new_y in (cy - h - 1, cy + ch + 1):
+        candidates.append((x, new_y))
+    # Or take all of it in (only possible when the crop is bigger than the webcam).
+    if w >= cw and h >= ch:
+        candidates.append((min(max(x, cx + cw - w), cx), min(max(y, cy + ch - h), cy)))
+    best = None
+    for new_x, new_y in candidates:
+        if not (min_x - 0.5 <= new_x <= max_x + 0.5 and min_y - 0.5 <= new_y <= max_y + 0.5):
+            continue
+        moved = (w, h, int(min(max(new_x, min_x), max_x)), int(min(max(new_y, min_y), max_y)))
+        share = visible_share(moved, camera)
+        if CAM_HIDDEN < share < CAM_SHOWN:
+            continue
+        distance = abs(moved[2] - x) + abs(moved[3] - y)
+        if best is None or distance < best[0]:
+            best = (distance, moved)
+    if best is None:
+        return rect, False
+    return best[1], True
+
+
+def face_in_box(face, box):
+    """Face point (normalized to the frame) as a point normalized inside box, or None if outside it."""
+    if not face or not box:
+        return None
+    fx = (face[0] - box[0]) / box[2]
+    fy = (face[1] - box[1]) / box[3]
+    if 0 <= fx <= 1 and 0 <= fy <= 1:
+        return (fx, max(0.0, fy - HEADROOM))
+    return None
+
+
+def boxes(clip, edl):
+    """(camera, screen, face) for a clip: a segment's own boxes win (the webcam overlay can move)."""
     sid = clip['src']
-    # A segment's own boxes win (the webcam overlay can move during a recording).
     camera = clip.get('camera') or (edl.get('camera') or {}).get(sid)
     screen = clip.get('screen') or (edl.get('screen') or {}).get(sid)
     face = (edl.get('face') or {}).get(sid)
+    return camera, screen, face
+
+
+def cam_zoom(edl):
+    return max(1.0, float((edl.get('cam') or {}).get('zoom', 1.0)))
+
+
+def framing(clip, edl, source, size):
+    """Crop rectangles for a clip: {'main': rect} or {'top': rect, 'bottom': rect} for split,
+    plus 'moved': True when a crop was nudged off the edge of the webcam."""
+    W, H = size
+    sw, sh = source['width'], source['height']
+    camera, screen, face = boxes(clip, edl)
+    camera_px = region_px(camera, sw, sh) if camera else None
     view, zoom, focus = clip['view'], clip['zoom'], clip.get('focus')
-    tail = f'setsar=1,fps={fps:g},format=yuv420p'
+    cam_focus = face_in_box(face, camera) or (0.5, 0.45)
+
+    if view == 'split':
+        ratio = float((edl.get('split') or {}).get('ratio', 0.5))
+        top_h = even(H * ratio)
+        region = region_px(screen, sw, sh)
+        top = cover_crop(region, W / top_h, zoom, focus)
+        top, moved = avoid_partial_camera(top, region, camera_px)
+        bottom = cover_crop(camera_px, W / (H - top_h), cam_zoom(edl), cam_focus)
+        return {'top': top, 'bottom': bottom, 'top_h': top_h, 'moved': moved}
+    if view == 'fit':
+        return {'region': region_px(screen, sw, sh), 'moved': False}
+    if view == 'cam':
+        rect = cover_crop(camera_px, W / H, zoom * cam_zoom(edl), focus or cam_focus)
+        return {'main': rect, 'moved': False}
+    if view == 'screen':
+        region, default_focus = region_px(screen, sw, sh), (0.5, 0.5)
+    else:
+        region, default_focus = (0, 0, sw, sh), tuple(face) if face else (0.5, 0.5)
+    rect = cover_crop(region, W / H, zoom, focus or default_focus)
+    rect, moved = avoid_partial_camera(rect, region, camera_px)
+    return {'main': rect, 'moved': moved}
+
+
+def clip_filter(clip, edl, source, size, fps):
+    """Filter graph from input [0:v] to output [v] for one clip."""
+    W, H = size
+    view = clip['view']
+    grade = GRADES.get(clip.get('grade') or '', '')
+    grade = grade + ',' if grade else ''
+    tail = f'{grade}setsar=1,fps={fps:g},format=yuv420p'
     fade = 'fade=t=in:st=0:d=0.25,' if clip.get('transition') == 'fade' else ''
+    frame = framing(clip, edl, source, size)
 
     if view == 'split':
         # Screen on top, webcam below (vertical formats).
-        ratio = float((edl.get('split') or {}).get('ratio', 0.5))
-        top_h = even(H * ratio)
-        bottom_h = H - top_h
-        top = cover_crop(region_px(screen, sw, sh), W / top_h, zoom, focus)
-        cam = cover_crop(region_px(camera, sw, sh), W / bottom_h, 1.0, None)
-        return (f'[0:v]split=2[a][b];[a]{crop(top)},scale={W}:{top_h}:flags=lanczos[t];'
-                f'[b]{crop(cam)},scale={W}:{bottom_h}:flags=lanczos[c];[t][c]vstack,{fade}{tail}[v]')
+        top_h = frame['top_h']
+        return (f'[0:v]split=2[a][b];[a]{crop(frame["top"])},scale={W}:{top_h}:flags=lanczos[t];'
+                f'[b]{crop(frame["bottom"])},scale={W}:{H - top_h}:flags=lanczos[c];[t][c]vstack,{fade}{tail}[v]')
 
     if view == 'fit':
-        region = region_px(screen, sw, sh)
+        region = frame['region']
         whole = crop((even(region[2]), even(region[3]), int(region[0]), int(region[1])))
         background = cover_crop(region, W / H)
         return (f'[0:v]split=2[a][b];[a]{crop(background)},scale={W // 4}:{H // 4},boxblur=12:2,scale={W}:{H},eq=brightness=-0.12[bg];'
                 f'[b]{whole},scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];'
                 f'[bg][fg]overlay=(W-w)/2:(H-h)/2,{fade}{tail}[v]')
 
-    if view == 'cam':
-        region, default_focus = region_px(camera, sw, sh), (0.5, 0.45)
-    elif view == 'screen':
-        region, default_focus = region_px(screen, sw, sh), (0.5, 0.5)
-    else:
-        region, default_focus = (0, 0, sw, sh), tuple(face) if face else (0.5, 0.5)
-    rect = cover_crop(region, W / H, zoom, focus or default_focus)
-    return f'[0:v]{crop(rect)},scale={W}:{H}:flags=lanczos,{fade}{tail}[v]'
+    return f'[0:v]{crop(frame["main"])},scale={W}:{H}:flags=lanczos,{fade}{tail}[v]'

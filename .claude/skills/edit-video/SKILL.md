@@ -114,6 +114,20 @@ Craft notes:
   its last word (times from takes.md). Tightening removes pauses/fillers/
   restarts inside segments; **you** remove bad takes and tangents by not
   including them.
+- Dead air: read every `long_words` entry `check` prints and cut it
+  (`cut` ranges, or move a segment edge). Read the transcript inside each
+  segment for self-corrections ("the apt, the app"): `cut` the wrong
+  attempt and keep the correction, unless he turns the mistake into a joke.
+- Framing: when `check` says a crop was moved off the webcam, make sure the
+  shot still shows what he's talking about (adjust `focus`/`zoom`).
+- Logos: the first time a well-known brand or product comes up (Apple,
+  Tinder, Word, Google Play...), fetch it with `python -m studio logo "<name>"`,
+  look at the card, and show it as an `image` overlay (`size` ~0.2, on the
+  side away from his face).
+- Lists: when he names several things in a row, use a `list` overlay timed to
+  each word.
+- Grades: `grade: "bw"` for a backstage/behind-the-scenes moment,
+  `grade: "sad"` for the stretch of a setback that carries sad music.
 - Keep the meaning: never splice words into a sentence he didn't say.
 - Webcam overlays can move during a recording: check the overview sheet
   and `faces-<src>.json` (face boxes per sampled time, when OpenCV is
@@ -229,4 +243,5 @@ wish so it can be built later, and say it isn't possible yet.
 - Only run `python -m studio ...` commands for media work; don't hand-write
   ffmpeg pipelines unless a feature is missing (then say so).
 - Don't claim features that don't exist (face tracking over time, blurring,
-  automatic B-roll from the internet are not implemented).
+  automatic B-roll from the internet are not implemented; brand logos are,
+  through `python -m studio logo`).

@@ -11,12 +11,14 @@ Pipeline (production rules borrowed from video-use, which proved them):
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import time
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import audio, captions, edl as edls, layout, media
+from . import audio, cards, captions, edl as edls, layout, media
 
 CLIP_FORMAT = 2  # bump to invalidate cached clips when extraction changes
 
@@ -61,31 +63,82 @@ def extract(clip, edl, project, timeline, cache_dir, log_file):
     return out
 
 
-def overlay_inputs(edl, timeline, first_index):
+SAMPLE_RATE = 48000
+SAMPLE_BYTES = 4   # 16-bit stereo
+
+
+def fit_audio(data, start, end):
+    """A clip's raw audio, padded or trimmed to the samples between output times start and end.
+
+    FFmpeg leaves a clip's audio up to ~20 ms short of its video. Joined as they are, those
+    slivers add up (a second over 270 clips) and the voice drifts ahead of the picture.
+    Counting samples from the output times means no rounding error can accumulate either.
+    """
+    size = (round(end * SAMPLE_RATE) - round(start * SAMPLE_RATE)) * SAMPLE_BYTES
+    return data[:size] + bytes(max(0, size - len(data)))
+
+
+def join_audio(files, clips, out, log_file):
+    """Write the speech track: every clip's audio exactly where its video is."""
+    def decode(path):
+        args = [media.ffmpeg(), '-hide_banner', '-v', 'error', '-i', str(path), '-vn', '-f', 's16le',
+                '-ar', str(SAMPLE_RATE), '-ac', '2', '-']
+        result = subprocess.run(args, capture_output=True, check=False)
+        if result.returncode != 0:
+            with open(log_file, 'a', encoding='utf-8') as handle:
+                handle.write(result.stderr.decode('utf-8', 'replace'))
+            raise media.FFmpegError(f'could not read the audio of {path}')
+        return result.stdout
+
+    with ThreadPoolExecutor(max(1, min(4, (os.cpu_count() or 4) // 2))) as pool, wave.open(str(out), 'wb') as track:
+        track.setnchannels(2)
+        track.setsampwidth(2)
+        track.setframerate(SAMPLE_RATE)
+        for data, clip in zip(pool.map(decode, files), clips):
+            track.writeframes(fit_audio(data, clip['out'], clip['out'] + clip['duration']))
+
+
+def overlay_inputs(edl, timeline, first_index, work_dir=None):
     """Inputs and filter chains for image/video overlays."""
     W, H = timeline['size']
     inputs, chains, index = [], [], first_index
-    for overlay in edl.get('overlays') or []:
-        if overlay.get('type') not in ('image', 'video'):
+    for number, overlay in enumerate(edl.get('overlays') or []):
+        emoji_pop = overlay.get('type') == 'pop' and cards.has_emoji(overlay.get('text'))
+        if overlay.get('type') not in ('image', 'video') and not emoji_pop:
             continue
         start = captions.overlay_time(overlay, timeline)
         if start is None:
             continue
-        duration = float(overlay.get('duration', 3.0))
-        if overlay['type'] == 'image':
+        duration = float(overlay.get('duration', 1.6 if emoji_pop else 3.0))
+        if emoji_pop:
+            picture = cards.pop_image(overlay['text'], edls.style()['brand'], (W, H), Path(work_dir) / f'pop-{number}.png')
+            inputs += ['-loop', '1', '-t', f'{duration:.3f}', '-i', picture]
+        elif overlay['type'] == 'image':
             inputs += ['-loop', '1', '-t', f'{duration:.3f}', '-i', overlay['file']]
         else:
             inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration:.3f}', '-i', overlay['file']]
         position = overlay.get('position', 'center')
-        if position == 'full':
+        size = overlay.get('size')   # share of the output width (logos: ~0.2)
+        if emoji_pop:
+            fit = 'null'
+            x, y = '(W-w)/2', f'{int(H * 0.14)}'
+        elif position == 'full':
             fit = f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}'
             x, y = '0', '0'
         elif position in ('right', 'left', 'pip'):
-            fit = f'scale={int(W * 0.38)}:-2'
+            if size:
+                box = int(W * float(size))
+                fit = f'scale={box}:{box}:force_original_aspect_ratio=decrease'
+            else:
+                fit = f'scale={int(W * 0.38)}:-2'
             x = f'{int(W * 0.04)}' if position == 'left' else f'W-w-{int(W * 0.04)}'
             y = f'{int(H * 0.08)}'
         else:
-            fit = f'scale={int(W * 0.72)}:{int(H * 0.62)}:force_original_aspect_ratio=decrease'
+            if size:
+                box = int(W * float(size))
+                fit = f'scale={box}:{min(box, int(H * 0.8))}:force_original_aspect_ratio=decrease'
+            else:
+                fit = f'scale={int(W * 0.72)}:{int(H * 0.62)}:force_original_aspect_ratio=decrease'
             x, y = '(W-w)/2', '(H-h)/2'
         label = f'ov{index}'
         chains.append((f'[{index}:v]{fit},format=yuva420p,fade=t=in:st=0:d=0.15:alpha=1,'
@@ -131,15 +184,14 @@ def render(edl_path, draft=False):
 
     log('  mixing audio')
     speech, mixed, final_audio = out_dir / 'speech.wav', out_dir / 'mix.wav', out_dir / 'audio.wav'
-    media.run([media.ffmpeg(), '-hide_banner', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', concat,
-               '-vn', '-c:a', 'pcm_s16le', speech], log=log_file)
+    join_audio(files, clips, speech, log_file)
     audio.mix(edl, timeline, speech, mixed, log=log_file)
     source_lufs = audio.loudnorm(mixed, final_audio, edl.get('loudness', -14), log=log_file)
 
     log('  burning captions and encoding')
     ass = out_dir / 'captions.ass'
     ass.write_text(captions.build(edl, project, timeline), encoding='utf-8')
-    extra_inputs, chains = overlay_inputs(edl, timeline, first_index=2)
+    extra_inputs, chains = overlay_inputs(edl, timeline, first_index=2, work_dir=out_dir)
     graph, current = [], '[0:v]'
     for n, (chain, label, x, y, start, end) in enumerate(chains):
         graph.append(chain)

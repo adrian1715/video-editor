@@ -78,7 +78,13 @@ def sfx_events(edl, timeline):
     for clip in timeline['clips']:
         if clip['transition'] == 'whoosh' and clip['out'] > 0.2:
             events.append((clip['out'] - 0.22, 'whoosh', -14))
+    overlays = list(edl.get('overlays') or [])
+    # Each list item pops in on its own.
     for overlay in edl.get('overlays') or []:
+        if overlay.get('type') == 'list':
+            overlays += [{'type': 'pop', 'src': overlay.get('src', 'a'), 'at': item['at'], 'sfx': overlay.get('sfx', 'click')}
+                         for item in overlay.get('items') or [] if 'at' in item]
+    for overlay in overlays:
         name = overlay.get('sfx', 'pop' if overlay.get('type') in ('pop', 'image', 'title') else None)
         if name and name != 'none':
             at = overlay_time(overlay, timeline)

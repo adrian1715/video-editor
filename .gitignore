@@ -10,6 +10,7 @@ __pycache__/
 assets/fonts/
 assets/sfx/
 assets/models/
+assets/logos/
 assets/music/library/
 # Adrian's own songs stay local
 assets/music/own/*

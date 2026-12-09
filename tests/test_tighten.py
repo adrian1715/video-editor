@@ -13,8 +13,9 @@ class TightenTests(unittest.TestCase):
         ws = words([('first', 0.0, 0.4), ('part', 0.45, 0.9), ('then', 3.0, 3.4), ('second', 3.45, 4.0)])
         clips = tighten.tighten(ws, 0.0, 4.0, 'medium')
         self.assertEqual(len(clips), 2)
-        self.assertAlmostEqual(clips[0][1], 0.9 + 0.16)
-        self.assertAlmostEqual(clips[1][0], 3.0 - 0.12)
+        medium = tighten.PACING['medium']
+        self.assertAlmostEqual(clips[0][1], 0.9 + medium['pad_out'])
+        self.assertAlmostEqual(clips[1][0], 3.0 - medium['pad_in'])
         self.assertEqual(clips[1][1], 4.0)
 
     def test_short_pause_is_kept(self):
