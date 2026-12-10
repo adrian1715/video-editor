@@ -204,7 +204,8 @@ def overlay_events(edl, timeline, brand=None):
         start = overlay_time(overlay, timeline)
         if start is None:
             continue
-        end = min(start + float(overlay.get('duration', DEFAULT_DURATION[kind])), timeline['duration'])
+        start, end = edls.steady_span(start, start + float(overlay.get('duration', DEFAULT_DURATION[kind])), timeline)
+        end = min(end, timeline['duration'])
         text = overlay_text(overlay.get('text', ''), kind, brand)
         animation = {
             'title': '{\\fad(120,200)\\fscx70\\fscy70\\t(0,160,\\fscx100\\fscy100)}',

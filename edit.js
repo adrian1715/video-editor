@@ -16,6 +16,9 @@
 //   --language CODE    force transcription language (en, pt)
 //   --model NAME       Claude model for the editor (default: your Claude Code default)
 //   --no-deliver       keep results in output/ only
+//   --with LIST        turn optional features on for this video: plates, bubble (comma-separated)
+//   --without LIST     turn them off for this video (e.g. --without plates)
+//   --default-features forget this video's --with/--without and use profile/style.json again
 //
 // Steps: prepare (transcribe) -> Claude plans + writes EDLs -> render + QA ->
 // Claude reviews renders and fixes EDLs (up to 2 rounds) -> thumbnails,
@@ -30,7 +33,8 @@ const readline = require('readline');
 const lib = require('./lib');
 
 const ROOT = __dirname;
-const VALUE_FLAGS = ['notes', 'fix', 'length', 'format', 'shorts', 'name', 'language', 'model'];
+const VALUE_FLAGS = ['notes', 'fix', 'length', 'format', 'shorts', 'name', 'language', 'model', 'with', 'without'];
+const FEATURES = ['plates', 'bubble'];
 const ALLOWED_TOOLS = ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash(python -m studio *)'];
 const MAX_REVIEW_ROUNDS = 2;
 
@@ -128,8 +132,39 @@ function lengthRule(value) {
   return high !== null ? `at most ${high} minutes` : `at least ${low} minutes`;
 }
 
-function options(flags) {
+function featureFlags(flags) {
+  // --with plates,bubble / --without plates -> { plates: true, bubble: true } ...
+  const chosen = {};
+  for (const [flag, value] of [['with', true], ['without', false]]) {
+    if (!(flag in flags)) continue;
+    if (!flags[flag] || flags[flag] === true || String(flags[flag]).startsWith('--')) {
+      lib.die(`--${flag} needs a feature: ${FEATURES.join(', ')}`);
+    }
+    for (const name of String(flags[flag]).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+      if (!FEATURES.includes(name)) lib.die(`--${flag} ${name}: unknown feature (known: ${FEATURES.join(', ')})`);
+      chosen[name] = value;
+    }
+  }
+  return chosen;
+}
+
+function saveFeatures(projectDir, flags, chosen) {
+  // Stored per project, so --go and --fix runs of the same video keep them. The studio applies them to every EDL.
+  const file = path.join(projectDir, 'features.json');
+  if (flags['default-features'] && fs.existsSync(file)) fs.unlinkSync(file);
+  const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const merged = { ...saved, ...chosen };
+  if (Object.keys(chosen).length) fs.writeFileSync(file, JSON.stringify(merged, null, 2) + '\n');
+  return merged;
+}
+
+function options(flags, features = {}) {
   const lines = [];
+  const named = Object.entries(features);
+  if (named.length) {
+    lines.push(`Features set by Adrian for this video (the studio enforces them in every EDL): ` +
+      named.map(([name, on]) => `${name} ${on ? 'ON' : 'OFF'}`).join(', ') + '.');
+  }
   if (flags.length) {
     lines.push(`Length of the main video (set by Adrian, a hard limit): ${lengthRule(flags.length)}. ` +
       'Stay inside it, choosing the best material that fits; if the footage cannot fill the minimum without padding, go shorter and flag it. Shorts keep their own rules.');
@@ -146,10 +181,11 @@ function options(flags) {
 async function main() {
   const { flags, positional } = lib.parseArgs(process.argv.slice(2), VALUE_FLAGS);
   if (!positional.length || flags.help) {
-    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 21).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
     return;
   }
   if (flags['no-shorts']) flags.shorts = 0;
+  const chosenFeatures = featureFlags(flags);   // check --with/--without before the long transcription
   const started = Date.now();
 
   console.log('== Preparing footage (transcription is cached after the first run) ==');
@@ -165,10 +201,11 @@ async function main() {
   const logFile = path.join(logs, `claude-${stamp}.jsonl`);
   const planFile = path.join(projectDir, 'plan.md');
   const ask = { model: flags.model, logFile };
+  const features = saveFeatures(projectDir, flags, chosenFeatures);
 
   // 1. Plan and EDLs.
   const base = `Use the edit-video skill (.claude/skills/edit-video/SKILL.md). Project: ${project} ` +
-    `(already prepared: takes.md and overview sheets exist; do not run prepare).\n${options(flags)}\n`;
+    `(already prepared: takes.md and overview sheets exist; do not run prepare).\n${options(flags, features)}\n`;
   const rendered = {};
   if (flags.fix) {
     // Feedback on finished edits: only the EDLs Claude changes are re-rendered and re-delivered.

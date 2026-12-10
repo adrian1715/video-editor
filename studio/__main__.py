@@ -2,10 +2,11 @@
 import argparse
 import datetime
 import json
+import re
 import sys
 from pathlib import Path
 
-from . import analyze, audio, edl as edls, faces, frames, logos, media, project as projects, publish, qa, render, sfx, thumbnail, transcribe
+from . import analyze, audio, edl as edls, faces, frames, logos, media, plates, project as projects, publish, qa, render, sfx, thumbnail, transcribe
 
 
 def emit(data):
@@ -130,6 +131,45 @@ def cmd_transcript(args):
     emit({'transcripts': written})
 
 
+def cmd_plates(args):
+    """List plate templates, or render an EDL's plates and make a preview strip of each."""
+    if not args.edl:
+        emit({'templates': plates.templates(), 'hyperframes': plates.VERSION,
+              'node': bool(plates.npx()) or 'not found: plates need Node.js 22+ (npx)'})
+        return
+    edl, project = edls.load(args.edl)
+    if not edls.feature(edl, 'plates'):
+        emit({'plates': [], 'note': 'Plates are off for this edit (features.plates). Turn them on with '
+                                    '"features": {"plates": true} in the EDL or npm run edit -- --with plates.'})
+        return
+    size, fps = edls.output_size(edl), edls.output_fps(edl, project)
+    brand = edls.style()['brand']
+    out_dir = render.render_dir(edl, project) / 'plates'
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    for number, overlay in enumerate(edl.get('overlays') or []):
+        if overlay.get('type') != 'plate' or (args.only and number + 1 not in args.only):
+            continue
+        errors = plates.problems(overlay, project['dir'])
+        if errors:
+            results.append({'overlay': number + 1, 'errors': errors})
+            continue
+        name = overlay.get('template') or Path(overlay['file']).stem
+        print(f'plate {number + 1}: {name}', file=sys.stderr, flush=True)
+        plate = plates.build(overlay, size, fps, brand, project['dir'], log=out_dir / 'plates.log')
+        duration = float(overlay.get('duration', plates.DEFAULT_DURATION))
+        strip = plates.preview(plate, size, duration, out_dir / f'plate-{number + 1}-{name}.png')
+        results.append({'overlay': number + 1, 'name': name, 'video': str(plate), 'preview': strip})
+    emit({'plates': results, 'note': 'Look at every preview strip (20%, 50%, 80% of each plate) before rendering the edit.'})
+
+
+def cmd_capture(args):
+    """Screenshots of a web page (an app, a product site) for `screenshot` plates."""
+    name = args.name or re.sub(r'[^a-z0-9]+', '-', re.sub(r'^https?://(www\.)?', '', args.url.lower())).strip('-')[:40]
+    base = Path(projects.load(args.project)['dir']) if args.project else media.OUTPUT
+    emit(plates.capture(args.url, base / 'captures' / name, log=base / 'captures' / f'{name}.log'))
+
+
 def cmd_logo(args):
     emit(logos.fetch(args.name, entity=args.id, force=args.force))
 
@@ -203,6 +243,17 @@ def main(argv=None):
     p.add_argument('--id', help='Wikidata id (Q...) when the name is ambiguous')
     p.add_argument('--force', action='store_true', help='fetch again even if cached')
     p.set_defaults(func=cmd_logo)
+
+    p = sub.add_parser('plates', help='list motion-plate templates, or render and preview an EDL\'s plates (HyperFrames)')
+    p.add_argument('edl', nargs='?')
+    p.add_argument('--only', type=int, nargs='+', help='overlay numbers (1-based) to render')
+    p.set_defaults(func=cmd_plates)
+
+    p = sub.add_parser('capture', help='screenshot a web page for screenshot plates (HyperFrames, local)')
+    p.add_argument('url')
+    p.add_argument('--project', help='project folder; screenshots go to <project>/captures/<name>/')
+    p.add_argument('--name', help='folder name (default: from the URL)')
+    p.set_defaults(func=cmd_capture)
 
     p = sub.add_parser('feedback', help='record a preference in profile/feedback.md')
     p.add_argument('project')

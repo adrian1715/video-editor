@@ -1,7 +1,7 @@
 """Technical checks on a finished render, plus review sheets for Claude to look at.
 
 Automated: A/V duration agreement, expected length, integrated loudness and
-true peak, black frames, leftover dead air. Visual: a sheet of the first
+true peak, black frames, flash frames (clips under 4 frames), leftover dead air. Visual: a sheet of the first
 seconds (the hook), one frame shortly after every segment start (framing and
 captions), and every overlay. Creative judgment stays with Claude/Adrian.
 """
@@ -52,6 +52,9 @@ def check(edl_path):
         problems.append(f'true peak {peak} dBFS (clipping risk)')
     for start, end in blacks:
         problems.append(f'black frames {media.clock(start, 1)}-{media.clock(end, 1)}')
+    for clip in edls.flash_frames(timeline):
+        problems.append(f'flash frame: a {round(clip["duration"] * timeline["fps"])}-frame clip at {media.clock(clip["out"], 2)} '
+                        f'(segment {clip["segment"] + 1}); lengthen or drop that segment')
     dead_air = [(round(end - length, 2), round(length, 2)) for end, length in silences]
 
     # Review sheets: hook, every segment start, every overlay.

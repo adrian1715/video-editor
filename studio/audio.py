@@ -9,7 +9,7 @@ import json
 import re
 from pathlib import Path
 
-from . import media
+from . import media, plates
 
 MUSIC = media.ASSETS / 'music'
 SFX = media.ASSETS / 'sfx'
@@ -85,6 +85,12 @@ def sfx_events(edl, timeline):
             overlays += [{'type': 'pop', 'src': overlay.get('src', 'a'), 'at': item['at'], 'sfx': overlay.get('sfx', 'click')}
                          for item in overlay.get('items') or [] if 'at' in item]
     for overlay in overlays:
+        if overlay.get('type') == 'plate':
+            sound = plates.entrance_sound(overlay) if (edl.get('features') or {}).get('plates') else None
+            at = overlay_time(overlay, timeline) if sound else None
+            if at is not None:
+                events.append((at + sound[1], sound[0], plates.SOUND_DB))
+            continue
         name = overlay.get('sfx', 'pop' if overlay.get('type') in ('pop', 'image', 'title') else None)
         if name and name != 'none':
             at = overlay_time(overlay, timeline)

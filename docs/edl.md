@@ -67,7 +67,7 @@ the gridded overview sheets).
 | `zoom.punch` | Zoom used on every other jump cut (1.0 disables punch-ins) |
 | `cam.zoom` | Extra zoom for `cam` views and the webcam half of `split`, centred on `face` (style: 1.25 long, 1.15 shorts) so the shot is about Adrian, not the room |
 | `dead_air` | `true` (default): words are trimmed to audible speech before tightening, so pauses Whisper folded into words get cut too |
-| `camera.<src>` | Webcam box `[x, y, w, h]` in a screen recording (needed for `cam`/`split`) |
+| `camera.<src>` | Webcam box `[x, y, w, h]` in a screen recording (needed for `cam`/`split`/`bubble`) |
 | `screen.<src>` | Screen area `[x, y, w, h]` (default whole frame) |
 | `face.<src>` | Usual face centre `[x, y]`; default focus for crops of `full` |
 | `split.ratio` | Top share of `split` view (default 0.5) |
@@ -75,7 +75,9 @@ the gridded overview sheets).
 | `captions.box` / `position` / `size` | Translucent plate behind captions (use over busy screens) / vertical position 0-1 / size as fraction of the short side. In `split` views captions sit on the seam automatically |
 | `music.tracks` | Cues: `track` (id from `python -m studio music`, or a file path), `from`/`to` (output seconds; `to` omitted = end), `volume` (dB, default from style), `offset` (start position inside the track) |
 | `music.duck` | Lower music under speech (default true) |
-| `sfx` | Whoosh on `transition: whoosh`, pop on pop/title/image overlays (default true) |
+| `sfx` | Whoosh on `transition: whoosh`, pop on pop/title/image overlays, a quiet entrance sound on plates (default true; `false` silences all effects) |
+| `features` | Optional features for this edit: `{"plates": true, "bubble": false}` (defaults from style.json; `npm run edit -- --with/--without` wins over everything). See "Optional features" below |
+| `bubble` | Look of the `bubble` view: `size` (diameter as a share of the short side, default 0.34), `corner` (`auto` = the webcam's corner, or `top-left`, `top-right`, `bottom-left`, `bottom-right`), `ring` (`true` = brand-blue ring, a `"#RRGGBB"` colour, or `false`) |
 | `voice.enhance` / `voice.denoise` | Gentle high-pass + compression / FFT denoise |
 | `loudness` | Integrated LUFS target (default -14; `null` leaves levels alone) |
 | `publish` | Titles, description, hashtags, tags, pinned comment, notes: written to publish.md |
@@ -87,7 +89,7 @@ the gridded overview sheets).
 | `src` | Source id (`a`, `b`, ... as in takes.md); default `a` |
 | `start`, `end` | Source seconds; snapped to word boundaries automatically |
 | `note` | Why this segment is here (shown in reports) |
-| `view` | `full` (default), `cam` (webcam box), `screen` (screen box), `split` (screen over webcam), `fit` (whole frame over blurred fill) |
+| `view` | `full` (default), `cam` (webcam box), `screen` (screen box), `split` (screen over webcam), `fit` (whole frame over blurred fill), `bubble` (screen fills the frame, face in a round bubble in a corner, Loom style; only when `features.bubble` is on) |
 | `focus` | `[x, y]` centre of the crop within the view's region |
 | `zoom` | Fixed zoom for the whole segment (disables punch alternation) |
 | `pacing` | Override tightening for this segment |
@@ -108,10 +110,11 @@ the gridded overview sheets).
 | `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left`; `size`: share of the output width (logos ~0.18-0.25) |
 | `video` | B-roll overlay (muted) | `file`, `from` (seconds into that file), `position` |
 | `list` | Numbered list that builds up on one side | `items`: `[{"text": "Likes", "at": source seconds}]`, optional `title`, `position`: `left` (default) or `right`; `duration` (default 5) is the whole list's time on screen |
+| `plate` | Motion plate: an animated graphic rendered from HTML by HyperFrames (see below) | `template` (from `profile/plates/`) **or** `file` (your own composition), `params`; `position` (default `full`) |
 
 Timing: `src` + `at` (source seconds; if that moment was tightened away it
 snaps to the next kept moment) or `out` (output seconds). `duration`
-defaults: title 2.5, pop 1.6, chapter 3, lower 4, image/video 3.
+defaults: title 2.5, pop 1.6, chapter 3, lower 4, image/video 3, plate 4.
 `sfx: "none"` silences an overlay's pop; `sfx: "whoosh"`/`"ding"`/`"click"`
 picks another effect from assets/sfx/.
 
@@ -122,6 +125,97 @@ Logos: `python -m studio logo "Tinder"` saves a logo card to
 `assets/logos/tinder.png` (from Wikidata/Wikimedia; `--id Q...` for an
 ambiguous name). Look at the file before using it. Use it as an `image`
 overlay with `position: right` (or `left`, away from the face) and `size: 0.2`.
+
+## Optional features
+
+Two features can be switched per edit; everything else is always on.
+
+| Feature | Default | What it does when on |
+|---|---|---|
+| `plates` | on (off in the `music` format) | `plate` overlays are allowed and rendered (needs Node.js) |
+| `bubble` | off | the `bubble` view is allowed |
+
+Resolution, last wins: `profile/style.json` `defaults.long|short.features`
+→ `formats.<format>.features` → the EDL's `features` →
+`output/<project>/features.json` (written by `npm run edit -- --with X
+--without Y`, kept for later `--go`/`--fix` runs of that video). `check`
+prints the result under `features`. A `plate` overlay or `bubble` view in an
+edit where the feature is off is a `check` error.
+
+## Always on: flash-frame protection
+
+- A jump-cut clip shorter than 4 frames grows into the removed gap around
+  it (or joins its neighbour), so a single short word never flashes by.
+- A clip shorter than 8 frames keeps the framing before it instead of
+  punching in.
+- An overlay (text, image, video, plate) whose start or end lands within 3
+  frames of a cut is moved onto the cut.
+- `check` notes and `qa` reports any clip still under 4 frames (only
+  possible when a whole segment is that short).
+
+## Motion plates
+
+A plate is a short animated graphic (a stat counting up, a screenshot
+sliding in, a section title) rendered by [HyperFrames](https://github.com/heygen-com/hyperframes)
+from HTML/CSS/GSAP into a transparent WebM, then laid over the cut. Plates
+need Node.js 22+ (`npx`); the HyperFrames version is pinned in
+`studio/plates.py` (`HYPERFRAMES_VERSION` overrides it).
+
+```json
+{"type": "plate", "template": "stat", "src": "a", "at": 412.3, "duration": 4,
+ "params": {"value": "1250", "prefix": "$", "label": "Monthly budget", "side": "left"}}
+```
+
+`python -m studio plates` lists the templates with their params and
+defaults. `python -m studio plates <edl>` renders the EDL's plates and
+writes a preview strip for each (`renders/<id>/plates/plate-N-<name>.png`,
+frames at 20/50/80% over grey); `--only 2 5` renders just those overlays.
+Look at the strips before rendering the edit.
+
+Templates (brand colours and fonts are filled in from `profile/style.json`;
+text params take `*word*` for the voice-blue keyword):
+
+| Template | What | Params (defaults) |
+|---|---|---|
+| `lower-third` | Name and role, card plate with a brand-blue bar, bottom-left | `name`, `role` ("") |
+| `stat` | A number that counts up with a mono label, on a card at one side | `value`, `label`, `prefix` (""), `suffix` (""), `side` ("right") |
+| `screenshot` | An image in a rounded card with a slow push-in, picture-in-picture | `image` (path), `caption` (""), `side` ("right") |
+| `title` | Section title: words rise in over a dark band, mono kicker above | `text`, `kicker` ("") |
+
+Your own composition: write `output/<project>/plates/<name>.html` and use
+`"file": "plates/<name>.html"`. It is a HyperFrames composition: a root
+`data-composition-id="main"` element with `data-start="0"`,
+`data-duration="{{duration}}"`, `data-width="{{width}}"`,
+`data-height="{{height}}"`, timed elements with `class="clip"` +
+`data-start`/`data-duration`, a transparent background, and one paused GSAP
+timeline registered as `window.__timelines["main"]`. No `Math.random()`,
+`Date.now()` or network fetches besides the GSAP script. It may use
+`{{width}}`, `{{height}}`, `{{duration}}`, `{{fps}}`, `{{unit}}` (scale
+factor, min side / 1080), `{{brand.<key>}}`, `{{<param>}}`, and the fonts
+`fonts/Inter-Bold.ttf`, `fonts/ArchivoBlack-Regular.ttf`,
+`fonts/JetBrainsMono-Bold.ttf`; files beside it (images) are copied along.
+A param naming an existing file is copied in and replaced by its relative
+path. Start from a template in `profile/plates/`.
+
+Sound: each plate gets a quiet entrance effect (-20 dB) when `sfx` is on:
+`lower-third` swoosh, `stat` pop, `screenshot` and `title` whoosh, your own
+compositions swoosh. `"sfx": "none"` silences one plate, `"sfx": "ding"`
+picks another effect, `"sfx_at": 0.3` moves it (seconds after the plate
+starts).
+
+Real screenshots: `python -m studio capture <url> --project output/<project>`
+loads the page in headless Chrome on this machine (HyperFrames `capture`,
+with its AI image captioning turned off) and saves full-page and scrolled
+PNGs in `<project>/captures/<name>/screenshots/`, plus a contact sheet and
+the page's visible text. Look at the contact sheet, then use a PNG as the
+`image` of a `screenshot` plate. Only capture pages Adrian gave or his own
+products; pages behind a login come out as the login page.
+
+Plates are cached in `output/.cache/plates/` by a hash of the filled HTML,
+its assets, size, fps and HyperFrames version; a re-render only redoes plates
+that changed. They animate themselves, so the renderer adds no fade.
+
+## Framing rules
 
 Framing rules the renderer enforces: a crop of `full`/`screen` (and the top
 of `split`) never shows only part of the webcam overlay; it is moved until

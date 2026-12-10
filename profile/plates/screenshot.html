@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: A screenshot or product image in a rounded card with a slow push-in, picture-in-picture at one side (keep it away from the face), with an optional mono caption. params: image (path to a PNG/JPG), caption, side ("left" or "right"). defaults: {"caption": "", "side": "right"} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #frame {
+        position: absolute;
+        top: 50%;
+        width: 52%;
+        transform: translateY(-50%);
+      }
+      #frame.left { left: 4%; }
+      #frame.right { right: 4%; }
+      #card {
+        border-radius: calc(18px * var(--u));
+        border: calc(2px * var(--u)) solid {{brand.border}};
+        overflow: hidden;
+        background: {{brand.card}};
+        box-shadow: 0 calc(24px * var(--u)) calc(60px * var(--u)) rgba(0, 0, 0, 0.45);
+      }
+      #shot { display: block; width: 100%; height: auto; transform-origin: 50% 40%; }
+      #caption {
+        display: inline-block;
+        margin-top: calc(16px * var(--u));
+        padding: calc(8px * var(--u)) calc(16px * var(--u));
+        background: {{brand.background}};
+        color: {{brand.accent}};
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 700;
+        font-size: calc(26px * var(--u));
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border-radius: calc(6px * var(--u));
+      }
+      #caption:empty { display: none; }
+      .voice { color: {{brand.text}}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="frame" class="clip {{side}}" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="card"><img id="shot" src="{{image}}" alt="" /></div>
+        <div id="caption">{{caption}}</div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const fromX = "{{side}}" === "left" ? -60 : 60;
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#frame", { opacity: 0, x: fromX, scale: 0.94 }, { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: "power3.out" }, 0)
+        .fromTo("#shot", { scale: 1 }, { scale: 1.08, duration: end, ease: "none" }, 0)
+        .fromTo("#caption", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.35)
+        .to("#frame", { opacity: 0, x: fromX * 0.5, duration: 0.35, ease: "power3.in" }, end - 0.4);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -18,7 +18,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import audio, cards, captions, edl as edls, layout, media
+from . import audio, cards, captions, edl as edls, layout, media, plates
 
 CLIP_FORMAT = 2  # bump to invalidate cached clips when extraction changes
 
@@ -98,26 +98,36 @@ def join_audio(files, clips, out, log_file):
             track.writeframes(fit_audio(data, clip['out'], clip['out'] + clip['duration']))
 
 
-def overlay_inputs(edl, timeline, first_index, work_dir=None):
-    """Inputs and filter chains for image/video overlays."""
+def overlay_inputs(edl, timeline, first_index, work_dir=None, log_file=None):
+    """Inputs and filter chains for image/video/plate overlays."""
     W, H = timeline['size']
     inputs, chains, index = [], [], first_index
     for number, overlay in enumerate(edl.get('overlays') or []):
         emoji_pop = overlay.get('type') == 'pop' and cards.has_emoji(overlay.get('text'))
-        if overlay.get('type') not in ('image', 'video') and not emoji_pop:
+        if overlay.get('type') not in ('image', 'video', 'plate') and not emoji_pop:
             continue
         start = captions.overlay_time(overlay, timeline)
         if start is None:
             continue
-        duration = float(overlay.get('duration', 1.6 if emoji_pop else 3.0))
+        is_plate = overlay['type'] == 'plate'
+        if is_plate and not edls.feature(edl, 'plates'):
+            continue
+        default = 1.6 if emoji_pop else plates.DEFAULT_DURATION if is_plate else 3.0
+        start, end = edls.steady_span(start, start + float(overlay.get('duration', default)), timeline)
+        duration = end - start
         if emoji_pop:
             picture = cards.pop_image(overlay['text'], edls.style()['brand'], (W, H), Path(work_dir) / f'pop-{number}.png')
             inputs += ['-loop', '1', '-t', f'{duration:.3f}', '-i', picture]
         elif overlay['type'] == 'image':
             inputs += ['-loop', '1', '-t', f'{duration:.3f}', '-i', overlay['file']]
+        elif is_plate:
+            log(f'  plate {number + 1}: {overlay.get("template") or Path(overlay["file"]).stem}')
+            plate = plates.build(overlay, (W, H), timeline['fps'], edls.style()['brand'], plates.project_dir_of(edl), log=log_file)
+            inputs += ['-t', f'{duration:.3f}', *plates.decoder_args(plate), '-i', plate]
         else:
-            inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration:.3f}', '-i', overlay['file']]
-        position = overlay.get('position', 'center')
+            inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration:.3f}',
+                       *plates.decoder_args(overlay['file']), '-i', overlay['file']]
+        position = overlay.get('position', 'full' if is_plate else 'center')
         size = overlay.get('size')   # share of the output width (logos: ~0.2)
         if emoji_pop:
             fit = 'null'
@@ -141,8 +151,10 @@ def overlay_inputs(edl, timeline, first_index, work_dir=None):
                 fit = f'scale={int(W * 0.72)}:{int(H * 0.62)}:force_original_aspect_ratio=decrease'
             x, y = '(W-w)/2', '(H-h)/2'
         label = f'ov{index}'
-        chains.append((f'[{index}:v]{fit},format=yuva420p,fade=t=in:st=0:d=0.15:alpha=1,'
-                       f'fade=t=out:st={max(0, duration - 0.2):.3f}:d=0.2:alpha=1,setpts=PTS-STARTPTS+{start:.3f}/TB[{label}]',
+        # plates animate themselves; everything else gets a short alpha fade in and out
+        fades = '' if is_plate else (f'fade=t=in:st=0:d=0.15:alpha=1,'
+                                     f'fade=t=out:st={max(0, duration - 0.2):.3f}:d=0.2:alpha=1,')
+        chains.append((f'[{index}:v]{fit},format=yuva420p,{fades}setpts=PTS-STARTPTS+{start:.3f}/TB[{label}]',
                        label, x, y, start, start + duration))
         index += 1
     return inputs, chains
@@ -191,7 +203,7 @@ def render(edl_path, draft=False):
     log('  burning captions and encoding')
     ass = out_dir / 'captions.ass'
     ass.write_text(captions.build(edl, project, timeline), encoding='utf-8')
-    extra_inputs, chains = overlay_inputs(edl, timeline, first_index=2, work_dir=out_dir)
+    extra_inputs, chains = overlay_inputs(edl, timeline, first_index=2, work_dir=out_dir, log_file=log_file)
     graph, current = [], '[0:v]'
     for n, (chain, label, x, y, start, end) in enumerate(chains):
         graph.append(chain)

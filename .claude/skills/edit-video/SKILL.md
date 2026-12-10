@@ -126,6 +126,37 @@ Craft notes:
   side away from his face).
 - Lists: when he names several things in a row, use a `list` overlay timed to
   each word.
+- Optional features (docs/edl.md "Optional features"): `check` prints which
+  are on (`features`). Use a plate or the bubble view only when its feature
+  is on; when Adrian asks for or against one in chat ("no graphics this
+  time", "do the Loom bubble"), set `"features"` in each EDL accordingly.
+  Say in `plan.md` which features the edit uses.
+- Motion plates (`plate` overlays, docs/edl.md): animated graphics for the
+  moments that earn them: a number he states (`stat`), a screenshot or
+  product he describes (`screenshot`), a section turn in long-form
+  (`title`), his first introduction (`lower-third`). `python -m studio plates`
+  lists templates. Write your own composition in `output/<project>/plates/`
+  only when no template fits. Keep plates sparse (a few per video, never
+  stacked with another overlay), picture-in-picture on the side away from
+  his face rather than full-screen, and in the brand (no new colours or
+  gradients). In `plan.md`, list each plate (time, template, content) before
+  building it.
+- After `check`, run `python -m studio plates <edl>` and look at every
+  preview strip: text fits, nothing clipped, the animation reads at 20/50/80%.
+  Fix params (or the composition) before rendering. A new plate takes about
+  20 s (cached ones are instant): with more than 4 new plates, use
+  `--only` in batches of 4 so a call stays under 2 minutes. Plates make a
+  quiet entrance sound by themselves; don't add another effect on top.
+- Real screenshots for `screenshot` plates: when he shows or names his own
+  product or a site he gave, `python -m studio capture <url> --project
+  output/<project>` saves PNGs; look at the contact sheet and pick one. Never
+  capture sites he didn't give, and say so if a page is behind a login.
+- Bubble view (when `features.bubble` is on): for screen-recording
+  stretches where his face matters (explaining, reacting) but the screen is
+  the subject. Needs the `camera` box; the bubble goes to the webcam's corner
+  by default (`bubble.corner` to move it away from important UI). Check in
+  the review sheets that it doesn't cover UI he's talking about or the
+  captions.
 - Grades: `grade: "bw"` for a backstage/behind-the-scenes moment,
   `grade: "sad"` for the stretch of a setback that carries sad music.
 - Keep the meaning: never splice words into a sentence he didn't say.
@@ -157,7 +188,7 @@ python -m studio qa output/<project>/edits/youtube.json
 Long renders: run in the background in interactive sessions.
 
 Review honestly, as a picky editor:
-- `qa.json` problems (loudness, A/V sync, black frames, dead air).
+- `qa.json` problems (loudness, A/V sync, black frames, flash frames, dead air).
 - **Look at every review sheet** (`review-hook.jpg`, `review-segments-*.jpg`,
   `review-overlays.jpg`): is the face/subject in frame? Is screen text
   readable? Do captions sit clear of faces and important UI? Are overlays
@@ -244,4 +275,6 @@ wish so it can be built later, and say it isn't possible yet.
   ffmpeg pipelines unless a feature is missing (then say so).
 - Don't claim features that don't exist (face tracking over time, blurring,
   automatic B-roll from the internet are not implemented; brand logos are,
-  through `python -m studio logo`).
+  through `python -m studio logo`; motion plates, through `plate` overlays
+  and `python -m studio plates`; page screenshots, through `python -m studio
+  capture`).

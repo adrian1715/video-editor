@@ -1,0 +1,140 @@
+"""Motion plates: template filling, validation, caching and how the renderer feeds them to FFmpeg."""
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from studio import edl as edls, plates, render
+from tests.helpers import evenly, project
+
+BRAND = edls.style()['brand']
+
+
+class FillTests(unittest.TestCase):
+    def test_text_is_escaped_and_starred_word_is_voice_blue(self):
+        self.assertEqual(plates.text_value('Ship <it> *now*'),
+                         'Ship &lt;it&gt; <span class="voice">now</span>')
+
+    def test_missing_value_names_the_key(self):
+        with self.assertRaises(KeyError) as caught:
+            plates.fill('{{a}} {{ b }}', {'a': 1})
+        self.assertIn('b', str(caught.exception))
+
+    def test_defaults_come_from_the_comment(self):
+        description, defaults = plates.meta('<!-- plate: A card. params: x. defaults: {"side": "right"} -->')
+        self.assertEqual(description, 'A card. params: x.')
+        self.assertEqual(defaults, {'side': 'right'})
+
+    def test_every_template_fills_with_its_defaults_and_sample_params(self):
+        found = plates.templates()
+        self.assertTrue({'lower-third', 'stat', 'screenshot', 'title'} <= set(found))
+        image = next((Path(__file__).parent.parent / 'assets').rglob('*.png'), None) or Path(__file__)
+        for name, info in found.items():
+            params = {key: 'Sample' for key in info['params'] if key not in info['defaults']}
+            if 'image' in params:
+                params['image'] = str(image)
+            if 'value' in params:
+                params['value'] = '42'
+            overlay = {'type': 'plate', 'template': name, 'params': params}
+            text, _, _ = plates.prepare(overlay, (1920, 1080), 30, BRAND, Path('.'))
+            self.assertNotIn('{{', text, name)
+            self.assertIn('data-duration="4"', text, name)
+            self.assertTrue(text.lstrip().lower().startswith('<!doctype html>'), f'{name}: comment before doctype')
+
+
+class CacheTests(unittest.TestCase):
+    def overlay(self, name='Adrian'):
+        return {'type': 'plate', 'template': 'lower-third', 'params': {'name': name, 'role': 'Builder'}}
+
+    def test_same_plate_same_key(self):
+        a = plates.prepare(self.overlay(), (1920, 1080), 30, BRAND, Path('.'))[2]
+        b = plates.prepare(self.overlay(), (1920, 1080), 30, BRAND, Path('.'))[2]
+        self.assertEqual(a, b)
+
+    def test_text_size_and_fps_change_the_key(self):
+        base = plates.prepare(self.overlay(), (1920, 1080), 30, BRAND, Path('.'))[2]
+        self.assertNotEqual(base, plates.prepare(self.overlay('Lobato'), (1920, 1080), 30, BRAND, Path('.'))[2])
+        self.assertNotEqual(base, plates.prepare(self.overlay(), (1080, 1920), 30, BRAND, Path('.'))[2])
+        self.assertNotEqual(base, plates.prepare(self.overlay(), (1920, 1080), 60, BRAND, Path('.'))[2])
+
+
+class ValidationTests(unittest.TestCase):
+    def setUp(self):
+        self.project = project({'a': evenly('one two three four', start=10.0)})
+        self.edl = edls.deep_merge(edls.style()['defaults']['long'], {
+            'id': 'test', 'aspect': '16:9', 'kind': 'long', 'segments': [{'src': 'a', 'start': 10.0, 'end': 11.4}]})
+
+    def errors(self, overlay):
+        self.edl['overlays'] = [{'src': 'a', 'at': 10.0, **overlay}]
+        with mock.patch.object(plates, 'npx', return_value='npx'):
+            return edls.validate(self.edl, self.project)[0]
+
+    def test_good_plate_passes(self):
+        self.assertEqual(self.errors({'type': 'plate', 'template': 'lower-third', 'params': {'name': 'Adrian'}}), [])
+
+    def test_needs_template_or_file(self):
+        self.assertTrue(any('template' in e for e in self.errors({'type': 'plate'})))
+
+    def test_unknown_template_lists_the_real_ones(self):
+        errors = self.errors({'type': 'plate', 'template': 'nope'})
+        self.assertTrue(any('lower-third' in e for e in errors))
+
+    def test_missing_param_is_named(self):
+        errors = self.errors({'type': 'plate', 'template': 'stat', 'params': {'value': '10'}})
+        self.assertTrue(any('label' in e for e in errors))
+
+    def test_missing_image_is_an_error(self):
+        errors = self.errors({'type': 'plate', 'template': 'screenshot', 'params': {'image': 'missing.png'}})
+        self.assertTrue(any('image file not found' in e for e in errors))
+
+    def test_without_node_it_says_so(self):
+        self.edl['overlays'] = [{'type': 'plate', 'template': 'lower-third', 'params': {'name': 'A'}, 'src': 'a', 'at': 10.0}]
+        with mock.patch.object(plates, 'npx', return_value=None):
+            errors = edls.validate(self.edl, self.project)[0]
+        self.assertTrue(any('Node.js' in e for e in errors))
+
+    def test_custom_composition_file_relative_to_the_project(self):
+        folder = Path(self.project['dir']) / 'plates'
+        folder.mkdir()
+        (folder / 'intro.html').write_text('<!doctype html><div data-duration="{{duration}}">{{headline}}</div>', encoding='utf-8')
+        self.assertEqual(self.errors({'type': 'plate', 'file': 'plates/intro.html', 'params': {'headline': 'Hi'}}), [])
+
+
+class RendererTests(unittest.TestCase):
+    def setUp(self):
+        self.project = project({'a': evenly('one two three four five six', start=10.0)})
+        self.edl = edls.deep_merge(edls.style()['defaults']['long'], {
+            'id': 'test', 'aspect': '16:9', 'kind': 'long', 'path': str(Path(self.project['dir']) / 'edits' / 'test.json'),
+            'segments': [{'src': 'a', 'start': 10.0, 'end': 12.0}]})
+        self.timeline = edls.build_timeline(self.edl, self.project)
+
+    def test_plate_is_decoded_with_libvpx_and_not_faded(self):
+        self.edl['overlays'] = [{'type': 'plate', 'template': 'lower-third', 'params': {'name': 'A'}, 'src': 'a', 'at': 10.0}]
+        with mock.patch.object(plates, 'build', return_value=Path('plate.webm')) as build, \
+                mock.patch.object(plates, 'video_codec', return_value='vp9'):
+            inputs, chains = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        build.assert_called_once()
+        self.assertEqual(inputs[inputs.index('-i') - 2:inputs.index('-i') + 2], ['-c:v', 'libvpx-vp9', '-i', Path('plate.webm')])
+        self.assertNotIn('fade=', chains[0][0])
+        self.assertEqual((chains[0][2], chains[0][3]), ('0', '0'))   # full frame by default
+
+    def test_webm_video_overlay_keeps_its_alpha(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': 'broll.webm', 'src': 'a', 'at': 10.0}]
+        for codec, decoder in (('vp9', 'libvpx-vp9'), ('vp8', 'libvpx')):
+            with mock.patch.object(plates, 'video_codec', return_value=codec):
+                inputs, _ = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+            self.assertEqual(inputs[inputs.index('-i') - 2:inputs.index('-i')], ['-c:v', decoder])
+
+    def test_av1_webm_keeps_the_default_decoder(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': 'broll.webm', 'src': 'a', 'at': 10.0}]
+        with mock.patch.object(plates, 'video_codec', return_value='av1'):
+            inputs, _ = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        self.assertNotIn('-c:v', inputs[:inputs.index('-i')])
+
+    def test_mp4_video_overlay_uses_the_default_decoder(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': 'broll.mp4', 'src': 'a', 'at': 10.0}]
+        inputs, _ = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        self.assertNotIn('libvpx-vp9', inputs)
+
+
+if __name__ == '__main__':
+    unittest.main()

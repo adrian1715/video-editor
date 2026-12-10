@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: Name and role on a card plate with a brand-blue bar, bottom-left; slides in, holds, wipes out. params: name (*word* = voice blue), role. defaults: {"role": ""} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Inter"; src: url("fonts/Inter-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; font-family: "Inter", sans-serif; }
+      #third { position: absolute; left: calc(120px * var(--u)); bottom: calc(150px * var(--u)); display: flex; align-items: stretch; }
+      #bar { width: calc(10px * var(--u)); background: {{brand.fill}}; border-radius: calc(4px * var(--u)); transform-origin: bottom; }
+      #plate {
+        background: {{brand.card}};
+        padding: calc(22px * var(--u)) calc(36px * var(--u)) calc(24px * var(--u)) calc(28px * var(--u));
+        border-radius: 0 calc(10px * var(--u)) calc(10px * var(--u)) 0;
+        clip-path: inset(0 100% 0 0);
+      }
+      #name { color: {{brand.text}}; font-size: calc(56px * var(--u)); font-weight: 700; letter-spacing: -0.02em; }
+      .voice { color: {{brand.accent}}; }
+      #role { color: {{brand.muted}}; font-size: calc(30px * var(--u)); font-weight: 700; margin-top: calc(6px * var(--u)); }
+      #role:empty { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="third" class="clip" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="bar"></div>
+        <div id="plate">
+          <div id="name">{{name}}</div>
+          <div id="role">{{role}}</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#bar", { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: "power3.out" }, 0.1)
+        .to("#plate", { clipPath: "inset(0 0% 0 0)", duration: 0.5, ease: "power4.out" }, 0.3)
+        .fromTo("#name", { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.45)
+        .fromTo("#role", { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 0.6)
+        .to("#plate", { clipPath: "inset(0 100% 0 0)", duration: 0.4, ease: "power3.in" }, end - 0.65)
+        .to("#bar", { scaleY: 0, duration: 0.25, ease: "power3.in" }, end - 0.35);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

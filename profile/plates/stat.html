@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: One big number that counts up, with a label under it, on a card at one side of the frame (keep it away from the face). params: value (a number, e.g. 12500), prefix (e.g. "$"), suffix (e.g. "%", "k"), label, side ("left" or "right"). defaults: {"prefix": "", "suffix": "", "side": "right"} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Archivo Black"; src: url("fonts/ArchivoBlack-Regular.ttf") format("truetype"); }
+      @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #card {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        background: {{brand.card}};
+        border: calc(2px * var(--u)) solid {{brand.border}};
+        border-radius: calc(18px * var(--u));
+        padding: calc(36px * var(--u)) calc(56px * var(--u));
+        text-align: center;
+        min-width: calc(420px * var(--u));
+      }
+      #card.left { left: calc(110px * var(--u)); }
+      #card.right { right: calc(110px * var(--u)); }
+      #number { font-family: "Archivo Black", sans-serif; color: {{brand.accent}}; font-size: calc(150px * var(--u)); line-height: 1; font-variant-numeric: tabular-nums; }
+      #label { font-family: "JetBrains Mono", monospace; font-weight: 700; color: {{brand.text}}; font-size: calc(30px * var(--u));
+               text-transform: uppercase; letter-spacing: 0.06em; margin-top: calc(18px * var(--u)); }
+      .voice { color: {{brand.accent}}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="card" class="clip {{side}}" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="number">{{prefix}}0{{suffix}}</div>
+        <div id="label">{{label}}</div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const target = Number("{{value}}");
+      const decimals = ("{{value}}".split(".")[1] || "").length;
+      const counter = { v: 0 };
+      const number = document.getElementById("number");
+      const show = () => {
+        const text = counter.v.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        number.textContent = "{{prefix}}" + text + "{{suffix}}";
+      };
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#card", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 0)
+        .to(counter, { v: target, duration: Math.min(1.4, end * 0.45), ease: "power2.out", onUpdate: show }, 0.2)
+        .fromTo("#label", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.45)
+        .to("#card", { opacity: 0, scale: 0.92, duration: 0.3, ease: "power3.in" }, end - 0.35);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

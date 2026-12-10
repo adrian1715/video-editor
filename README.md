@@ -21,7 +21,7 @@ every piece of feedback you give, so you never have to say the same thing twice.
 
 ## Setup (once)
 
-Needs Node 18+, Python 3.10+, FFmpeg (`winget install Gyan.FFmpeg`) and Claude Code.
+Needs Node 18+ (22+ for motion plates), Python 3.10+, FFmpeg (`winget install Gyan.FFmpeg`) and Claude Code.
 
 ```powershell
 npm run setup                 # Python packages, fonts, sound effects, ~150 MB royalty-free music
@@ -131,9 +131,72 @@ No editing, just a timestamped transcript.
 | `--name NAME` | Project name (default: the file or folder name) |
 | `--model NAME` | Claude model to use for the editing |
 | `--no-deliver` | Keep results in `output/` only |
+| `--with LIST` / `--without LIST` | Turn optional features on/off for this video: `plates`, `bubble` (see below) |
+| `--default-features` | Forget this video's `--with`/`--without` and use your defaults again |
 
 A folder, or several files, becomes one project (sources `a`, `b`, ...),
 for videos recorded in parts.
+
+## Optional features (choose per video)
+
+Some features change the *look* of a video, so you decide when to use
+them. Each has a default in `profile/style.json` (`"features"` under
+`defaults.long` and `defaults.short`, and per format under `formats`):
+
+| Feature | Default | What it is |
+|---|---|---|
+| `plates` | **on** (off for the `music` format) | **Motion plates**: short animated graphics rendered from HTML by [HyperFrames](https://github.com/heygen-com/hyperframes): a number counting up, a screenshot sliding in picture-in-picture, a section title, your name lower third. Used sparingly, in your brand. Needs Node.js 22+ and, the first time a plate is made, internet. Each new plate adds ~20 s of render time. |
+| `bubble` | **off** | **Loom-style bubble**: on screen recordings, the screen fills the frame and your face sits in a round bubble (brand-blue ring) in the corner where your webcam was. |
+
+To change them for **one video**:
+
+```powershell
+npm run edit -- "C:\...\video.mp4" --with bubble              # use the bubble view this time
+npm run edit -- "C:\...\video.mp4" --without plates           # no motion graphics this time
+npm run edit -- "C:\...\video.mp4" --with bubble --without plates
+npm run edit -- "C:\...\video.mp4" --default-features         # back to your defaults
+```
+
+The choice is remembered for that video, so a later `--go` or `--fix` run
+keeps it (it's stored in `output/<project>/features.json`). In a chat, just
+say it: "use the Loom bubble on this one", "no graphics this time".
+
+To change the **default for every video**, edit `profile/style.json`, e.g.
+`"features": {"plates": true, "bubble": true}` under `defaults.long`, or
+only for one format: `"builder": {..., "features": {"bubble": true}}`. Or
+tell the editor "always use the bubble on builder videos" and it files the rule.
+
+Fine-tuning (in style.json or one EDL, see [docs/edl.md](docs/edl.md)):
+
+- Bubble: `"bubble": {"size": 0.34, "corner": "auto", "ring": true}`:
+  size as a share of the frame's short side; corner `auto` (your webcam's
+  corner) or `top-left`/`top-right`/`bottom-left`/`bottom-right`; ring
+  `true` (brand blue), a colour like `"#55A67D"`, or `false`.
+- Plate sounds: every plate makes a quiet entrance sound (swoosh, pop or
+  whoosh, at -20 dB). `"sfx": false` in an edit silences all sound effects;
+  on one plate, `"sfx": "none"` silences it and `"sfx": "ding"` swaps it.
+- Plate templates live in `profile/plates/*.html` (edit them to restyle every
+  future plate); `npm run studio -- plates` lists them with their settings.
+
+### Real screenshots for plates
+
+```powershell
+npm run studio -- capture "https://your-app.com" --project "output/<project>"
+```
+
+Opens the page in a headless browser on this machine and saves screenshots
+(full page and scrolled) to `output/<project>/captures/<name>/screenshots/`,
+plus a contact sheet. The editor can then show one in a `screenshot` plate.
+It only captures pages you give it or your own products; pages behind a
+login come out as the login page. HyperFrames' optional AI image captioning
+is always turned off, so nothing but the page visit leaves your machine.
+
+### Always on (no setting needed)
+
+- **No flash frames**: a jump cut can't leave a clip shorter than 4 frames
+  (it borrows a few frames of the removed pause instead), very short clips
+  don't punch in and out, and overlays that start or end within 3 frames of
+  a cut are moved onto the cut. QA reports any that remain.
 
 ## How it learns from you
 
@@ -197,7 +260,8 @@ python tests/smoke_render.py             # full synthetic render through FFmpeg
 
 Studio commands (`python -m studio ...`): `prepare`, `takes`, `frames`,
 `check`, `render [--draft]`, `qa`, `thumbnail`, `publish`, `deliver`,
-`music`, `sfx`, `transcript`, `feedback`. Results print as JSON.
+`music`, `sfx`, `logo`, `plates [edl]`, `capture <url>`, `transcript`,
+`feedback`. Results print as JSON.
 
 ## Under the hood
 
@@ -225,6 +289,7 @@ encoder.
 - Face position is fixed per segment (set by Claude or the optional face
   scan); there's no moving face tracking yet.
 - No blurring of on-screen secrets: they must be cut (Claude flags them).
-- No automatic B-roll from the internet; image/video overlays use your files.
+- No automatic B-roll from the internet; image/video overlays use your files,
+  and plates use screenshots of pages you name.
 - Whisper can mishear music, names and mixed-language speech; Claude
   checks suspicious lines against frames, but read the report's flags.

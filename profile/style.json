@@ -7,6 +7,8 @@
     "muted": "#A19B8F",
     "outline": "#111010",
     "background": "#111010",
+    "card": "#1A1918",
+    "border": "#2D2B29",
     "published": "#55A67D",
     "failed": "#FF6253",
     "font": "Archivo Black",
@@ -27,7 +29,9 @@
       "music": {"volume": -26, "duck": true},
       "sfx": true,
       "voice": {"enhance": true, "denoise": false},
-      "loudness": -14
+      "loudness": -14,
+      "features": {"plates": true, "bubble": false},
+      "bubble": {"size": 0.34, "corner": "auto", "ring": true}
     },
     "short": {
       "aspect": "9:16",
@@ -38,7 +42,9 @@
       "music": {"volume": -24, "duck": true},
       "sfx": true,
       "voice": {"enhance": true, "denoise": false},
-      "loudness": -14
+      "loudness": -14,
+      "features": {"plates": true, "bubble": false},
+      "bubble": {"size": 0.34, "corner": "auto", "ring": true}
     }
   },
   "formats": {
@@ -48,7 +54,7 @@
     "vlog": {"pacing": "fast", "zoom": {"punch": 1.1}},
     "highlights": {"pacing": "medium"},
     "music": {"pacing": "none", "zoom": {"punch": 1.0}, "captions": {"style": "none"}, "sfx": false,
-              "voice": {"enhance": false}, "music": {"tracks": []}},
+              "voice": {"enhance": false}, "music": {"tracks": []}, "features": {"plates": false}},
     "short": {}
   },
   "captions": {

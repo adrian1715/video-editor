@@ -28,7 +28,7 @@ python -m unittest tests.test_timeline.SnapTests.test_end_inside_word_includes_i
 python tests/smoke_render.py                       # real FFmpeg render of synthetic footage; exits 1 on QA problems
 npm run setup                                      # deps, fonts, sfx, starter music (setup -- --check to only report)
 npm run edit -- "<video>" [--review|--go] [--length 5-8] [--notes ...] [--fix ...]   # full pipeline via headless Claude Code
-python -m studio <prepare|takes|frames|check|render|qa|thumbnail|publish|deliver|music|sfx|logo|transcript|feedback> ...
+python -m studio <prepare|takes|frames|check|render|qa|thumbnail|publish|deliver|music|sfx|logo|plates|capture|transcript|feedback> ...
 ```
 
 Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
@@ -45,7 +45,14 @@ Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
   by hand.
 - **Defaults cascade** (`edl.load`): `profile/style.json` `defaults.long|short`
   (by aspect) → `formats.<format>` → the EDL itself (`deep_merge`; dicts
-  merge, other values replace).
+  merge, other values replace) → `output/<project>/features.json` (only the
+  `features` switches, written by `edit.js --with/--without`). Optional
+  features (`edl.FEATURES`: `plates`, `bubble`) are checked with
+  `edl.feature()`; `validate` rejects a plate or bubble view whose feature is off.
+- **Flash frames** (`edl.steady_pieces`, `edl.steady_span`): jump-cut clips
+  under `MIN_CLIP_FRAMES` grow into the removed gap, clips under
+  `HOLD_ZOOM_FRAMES` don't toggle the punch zoom, and overlay edges within
+  `FLASH_FRAMES` of a cut snap onto it (render and captions both).
 - **Timeline** (`edl.build_timeline`): trim words to audible speech
   (`silence.voiced_words`, levels cached in `output/.cache/silences/`) →
   snap segment edges to word boundaries → `tighten.tighten` splits each segment into jump-cut clips (removes pauses
@@ -69,6 +76,20 @@ Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
   output (no bars) except view `fit`. `layout.framing` also zooms `cam`
   shots onto the face (`cam.zoom`) and moves screen crops so the webcam
   overlay is never half in frame; per-segment `grade` adds a colour grade.
+- **Motion plates** (`plates.py`): `plate` overlays are HTML compositions
+  (brand templates in `profile/plates/`, or per-project files) filled with
+  `{{placeholders}}` and rendered by HyperFrames (`npx hyperframes@<pinned>
+  render --format webm`, needs Node.js 22+) to transparent WebM, cached in
+  `output/.cache/plates/` by content hash (bump `PLATE_FORMAT` when the
+  build changes). The renderer feeds every `.webm` overlay through the
+  libvpx decoder when the codec is VP9/VP8: FFmpeg's native decoders drop
+  alpha. `plates.SOUNDS` gives each template its entrance effect;
+  `plates.capture` wraps `hyperframes capture --skip-vision` and deletes the
+  agent instruction files it writes into the capture folder.
+- **Bubble view** (`layout.framing`/`clip_filter`): screen crop moved off
+  the webcam (`exclude_camera`), face cropped square from the camera box and
+  masked to a circle with `geq` + `alphamerge` (optional brand ring), placed
+  in the webcam's corner unless `bubble.corner` says otherwise.
 - **Logos** (`logos.py`): Wikidata P154 → Wikimedia image → brand-coloured
   card in `assets/logos/` (git-ignored), used as `image` overlays.
 - **Orchestration** (`edit.js`): prepare → `claude -p` with a restricted

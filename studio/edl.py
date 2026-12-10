@@ -9,12 +9,12 @@ import copy
 import math
 from pathlib import Path
 
-from . import layout, media, project as projects, silence, tighten
+from . import layout, media, plates, project as projects, silence, tighten
 
 STYLE_FILE = media.ROOT / 'profile' / 'style.json'
-VIEWS = {'full', 'cam', 'screen', 'split', 'fit'}
+VIEWS = {'full', 'cam', 'screen', 'split', 'fit', 'bubble'}
 ASPECTS = {'16:9': (16, 9), '9:16': (9, 16), '1:1': (1, 1), '4:5': (4, 5)}
-OVERLAY_TYPES = {'title', 'pop', 'chapter', 'lower', 'image', 'video', 'list'}
+OVERLAY_TYPES = {'title', 'pop', 'chapter', 'lower', 'image', 'video', 'list', 'plate'}
 TRANSITIONS = {'cut', 'whoosh', 'fade'}
 
 
@@ -42,9 +42,31 @@ def load(path):
     kind = raw.get('kind') or ('short' if ASPECTS.get(aspect, (16, 9))[0] < ASPECTS.get(aspect, (16, 9))[1] else 'long')
     edl = deep_merge(s['defaults'][kind], s.get('formats', {}).get(raw.get('format', ''), {}))
     edl = deep_merge(edl, raw)
+    run = run_features(project['dir'])
+    if run:
+        # `npm run edit -- --with/--without ...` wins over the profile, the format and the EDL
+        edl['features'] = {**(edl.get('features') or {}), **run}
     edl.update(id=path.stem, kind=kind, aspect=aspect, path=str(path))
     edl.setdefault('title', path.stem)
     return edl, project
+
+
+FEATURES = {'plates', 'bubble'}
+FEATURES_FILE = 'features.json'
+
+
+def run_features(project_dir):
+    """Feature switches set for this project by `npm run edit -- --with X --without Y`, or {}."""
+    path = Path(project_dir) / FEATURES_FILE
+    if not path.exists():
+        return {}
+    data = media.read_json(path)
+    return {key: bool(value) for key, value in data.items() if key in FEATURES}
+
+
+def feature(edl, name):
+    """Is an optional feature (plates, bubble) on for this edit?"""
+    return bool((edl.get('features') or {}).get(name, False))
 
 
 def output_size(edl):
@@ -88,7 +110,10 @@ def validate(edl, project):
         view = seg.get('view', 'full')
         if view not in VIEWS:
             errors.append(f'{where}: view must be one of {", ".join(sorted(VIEWS))}')
-        if view in ('cam', 'split') and not seg.get('camera') and sid not in (edl.get('camera') or {}):
+        if view == 'bubble' and not feature(edl, 'bubble'):
+            errors.append(f'{where}: the bubble view is off for this edit; use "screen", or turn it on '
+                          '("features": {"bubble": true} in the EDL, or npm run edit -- --with bubble)')
+        if view in ('cam', 'split', 'bubble') and not seg.get('camera') and sid not in (edl.get('camera') or {}):
             errors.append(f'{where}: view "{view}" needs camera.{sid} (or a segment "camera") = [x, y, w, h] normalized webcam box')
         for box_kind in ('camera', 'screen'):
             box = seg.get(box_kind)
@@ -117,6 +142,15 @@ def validate(edl, project):
             errors.append(f'overlay {i + 1}: size is a share of the output width, 0.05-1')
         if ov.get('type') in ('image', 'video') and not Path(ov.get('file', '')).exists():
             errors.append(f'overlay {i + 1}: file not found: {ov.get("file")}')
+        if ov.get('type') == 'plate':
+            if not feature(edl, 'plates'):
+                errors.append(f'overlay {i + 1}: plates are off for this edit; remove it, or turn them on '
+                              '("features": {"plates": true} in the EDL, or npm run edit -- --with plates)')
+            else:
+                errors += [f'overlay {i + 1}: {problem}' for problem in plates.problems(ov, project['dir'])]
+    for name in edl.get('features') or {}:
+        if name not in FEATURES:
+            warnings.append(f'features.{name} is not a feature (known: {", ".join(sorted(FEATURES))})')
     for box_kind in ('camera', 'screen'):
         for sid, box in (edl.get(box_kind) or {}).items():
             if not _valid_box(box):
@@ -138,6 +172,72 @@ def snap(words, t, edge):
                 return w['start'] if into < 0.7 else w['end']
             return w['end'] if into > 0.3 else w['start']   # end: include the word once it has begun
     return t
+
+
+MIN_CLIP_FRAMES = 4    # a clip shorter than this is a flash frame
+HOLD_ZOOM_FRAMES = 8   # clips shorter than this keep the previous framing instead of punching in
+FLASH_FRAMES = 3       # an overlay edge this close to a cut is moved onto the cut
+
+
+def steady_pieces(pieces, fps, start, end):
+    """Grow pieces shorter than MIN_CLIP_FRAMES into the removed gaps around them, or join a neighbour.
+
+    Tightening can leave a single short word between two cuts; on screen that is a 1-3 frame flash.
+    Growing it by a few frames of the gap keeps the word and removes the flash.
+    """
+    minimum = MIN_CLIP_FRAMES / fps
+    result = [list(piece) for piece in pieces]
+    i = 0
+    while i < len(result):
+        s, e = result[i]
+        need = minimum - (e - s)
+        if need <= 1e-9:
+            i += 1
+            continue
+        after = result[i + 1][0] if i + 1 < len(result) else end
+        grow = min(need, max(0.0, after - e))
+        e, need = e + grow, need - grow
+        before = result[i - 1][1] if i > 0 else start
+        grow = min(need, max(0.0, s - before))
+        s, need = s - grow, need - grow
+        result[i] = [s, e]
+        if need > 1e-9 and len(result) > 1:
+            # no room on either side: it touches a neighbour, so join them into one clip
+            j = i - 1 if i > 0 else i + 1
+            low = min(i, j)
+            result[low:low + 2] = [[min(result[i][0], result[j][0]), max(result[i][1], result[j][1])]]
+            i = max(low - 1, 0)
+            continue
+        i += 1
+    return [tuple(piece) for piece in result]
+
+
+def cut_points(timeline):
+    """Output times where the picture changes: every clip boundary."""
+    return [clip['out'] for clip in timeline['clips'][1:]]
+
+
+def steady_span(start, end, timeline):
+    """Overlay start/end moved onto a cut when they land within FLASH_FRAMES of it.
+
+    An overlay that ends two frames before a cut leaves two frames of the old shot without it
+    (a flash); one that starts two frames before a cut appears for two frames on the old shot.
+    """
+    window = FLASH_FRAMES / timeline['fps']
+    for cut in cut_points(timeline):
+        if abs(start - cut) < window:
+            start = cut
+        if abs(end - cut) < window:
+            end = cut
+    if end - start < window:
+        return start, max(end, start + window)
+    return start, end
+
+
+def flash_frames(timeline):
+    """Clips still shorter than MIN_CLIP_FRAMES (for check and QA)."""
+    fps = timeline['fps']
+    return [clip for clip in timeline['clips'] if round(clip['duration'] * fps) < MIN_CLIP_FRAMES]
 
 
 def build_timeline(edl, project):
@@ -163,7 +263,8 @@ def build_timeline(edl, project):
         cuts = [(snap(words, a, 'start'), snap(words, b, 'end')) for a, b in seg.get('cut') or []]
         if seg.get('keep_pauses'):
             pacing = 'none'
-        pieces = tighten.tighten(words, start, end, pacing, language, drop=cuts)
+        pieces = steady_pieces(tighten.tighten(words, start, end, pacing, language, drop=cuts), fps, start, end)
+        punched = False
         for piece_index, (s, e) in enumerate(pieces):
             frames = round((e - s) * fps)
             if frames < 1:
@@ -171,7 +272,10 @@ def build_timeline(edl, project):
             zoom = seg.get('zoom')
             if zoom is None:
                 # Alternate framing on every jump cut (classic punch-in), starting wide each segment.
-                zoom = punch if piece_index % 2 == 1 else 1.0
+                # A very short clip keeps the framing before it: a punch-in lasting a blink reads as a glitch.
+                if piece_index > 0 and frames >= HOLD_ZOOM_FRAMES:
+                    punched = not punched
+                zoom = punch if punched else 1.0
             clips.append({
                 'segment': index, 'src': sid, 'start': round(s, 3), 'end': round(s + frames / fps, 3),
                 'out': round(out_time, 4), 'duration': round(frames / fps, 4),
@@ -182,8 +286,11 @@ def build_timeline(edl, project):
             out_time += frames / fps
     size = output_size(edl)
     for clip in clips:
-        if layout.framing(clip, edl, project['sources'][clip['src']], size)['moved']:
+        frame = layout.framing(clip, edl, project['sources'][clip['src']], size)
+        if frame['moved']:
             clip['framing_moved'] = True
+        if frame.get('bubble_zoom'):
+            clip['bubble_zoom'] = frame['bubble_zoom']
     hesitations = {}
     for index, seg in enumerate(edl['segments']):
         sid = seg.get('src', 'a')
@@ -230,10 +337,18 @@ def summary(edl, project, timeline):
                      'cuts': len(mine) - 1, 'note': seg.get('note', '')})
         if any(c.get('framing_moved') for c in mine):
             rows[-1]['framing'] = 'crop moved so the webcam is fully in or out of frame: check focus/zoom still show the right thing'
+        zoomed = max((c.get('bubble_zoom') or 0 for c in mine), default=0)
+        if zoomed:
+            rows[-1]['framing'] = (f'bubble: zoomed in to {zoomed:g} so the recorded webcam is out of frame: '
+                                   'check focus still shows what he is talking about')
         held = (timeline.get('hesitations') or {}).get(str(index))
         if held:
             rows[-1]['long_words'] = [f'{a:.2f}-{b:.2f} "{t}"' for a, b, t in held]
     return {'edit': edl['id'], 'title': edl.get('title'), 'aspect': edl['aspect'], 'size': timeline['size'],
             'fps': timeline['fps'], 'duration': media.clock(timeline['duration'], 1), 'seconds': timeline['duration'],
             'percent_of_source': round(100 * timeline['duration'] / max(source_total, 1), 1),
-            'clips': len(timeline['clips']), 'segments': rows, 'notes': timeline['notes']}
+            'clips': len(timeline['clips']), 'segments': rows,
+            'notes': timeline['notes'] + [f'flash frame: clip at {media.clock(c["out"], 2)} is {round(c["duration"] * timeline["fps"])} '
+                                          f'frame(s); its segment is too short to steady it, so lengthen or drop that segment'
+                                          for c in flash_frames(timeline)],
+            'features': {name: feature(edl, name) for name in sorted(FEATURES)}}
