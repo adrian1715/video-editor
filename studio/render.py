@@ -98,6 +98,14 @@ def join_audio(files, clips, out, log_file):
             track.writeframes(fit_audio(data, clip['out'], clip['out'] + clip['duration']))
 
 
+def plate_overlay(overlay, start, timeline):
+    """A plate overlay with its beats turned into seconds after `start` (its output start)."""
+    if 'out' in overlay:
+        return plates.timed(overlay, start, float)
+    src = overlay.get('src', 'a')
+    return plates.timed(overlay, start, lambda t: edls.to_output(timeline, src, t))
+
+
 def overlay_inputs(edl, timeline, first_index, work_dir=None, log_file=None):
     """Inputs and filter chains for image/video/plate overlays."""
     W, H = timeline['size']
@@ -122,7 +130,8 @@ def overlay_inputs(edl, timeline, first_index, work_dir=None, log_file=None):
             inputs += ['-loop', '1', '-t', f'{duration:.3f}', '-i', overlay['file']]
         elif is_plate:
             log(f'  plate {number + 1}: {overlay.get("template") or Path(overlay["file"]).stem}')
-            plate = plates.build(overlay, (W, H), timeline['fps'], edls.style()['brand'], plates.project_dir_of(edl), log=log_file)
+            plate = plates.build(plate_overlay(overlay, start, timeline), (W, H), timeline['fps'],
+                                 edls.style()['brand'], plates.project_dir_of(edl), log=log_file)
             inputs += ['-t', f'{duration:.3f}', *plates.decoder_args(plate), '-i', plate]
         else:
             inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration:.3f}',

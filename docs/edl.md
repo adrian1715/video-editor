@@ -182,6 +182,37 @@ text params take `*word*` for the voice-blue keyword):
 | `screenshot` | An image in a rounded card with a slow push-in, picture-in-picture | `image` (path), `caption` (""), `side` ("right") |
 | `title` | Section title: words rise in over a dark band, mono kicker above | `text`, `kicker` ("") |
 
+Full-screen essay cards (Thinker; any format may use them). They cover the
+frame with the brand ground and the faint hero grid while his voice keeps
+going; `ground: "scrim"` lets him show through faintly instead. Hold them
+for as long as the line needs (often 3-8 s; a ledger or cycle that builds
+up, as long as the build).
+
+| Template | What | Params (defaults) |
+|---|---|---|
+| `statement` | One sentence in Inter, keyword in voice; optional muted second line later | `text`, `sub` (""), `ground` ("solid") |
+| `part` | Part card: mono eyebrow `PART 02 / 04`, hairline, title words rise in (Archivo Black). Pair with a `chapter` overlay with `show: false` for the YouTube chapter | `number`, `total` (""), `title`, `label` ("Part"), `ground` |
+| `quote` | A real quote with `— AUTHOR · SOURCE` | `text`, `author`, `source` (""), `ground` |
+| `versus` | Two scenarios side by side; optional verdict word under one side while the other dims | `left`, `right`, `left_label` ("Scenario 1"), `right_label` ("Scenario 2"), `verdict` (""), `verdict_side` ("left"), `ground` |
+| `counter` | Escalation: a big value steps up on each beat ("1 day", "1 week", "1 year"), the steps so far in a mono trail | `steps` ("a \| b \| c"), `label` (""), `ground` |
+| `ledger` | Numbered rows landing one per beat; newest bright, earlier muted. Roadmap, plan steps, rapid-fire questions, recap | `items` ("a \| b"), `title` (""), `ground` |
+| `cycle` | 2-6 stages round a circle with hairline arrows; each beat lights the next stage, one more beat closes the loop | `items` ("a \| b \| c"), `title` (""), `ground` |
+| `receipt` | A real headline on a card (outlet, date), optional screenshot, over a scrim; slow push-in | `outlet`, `headline`, `date` (""), `picture` (""), `ground` ("scrim") |
+
+**Beats.** Cards that build (`statement` sub line, `quote` attribution,
+`versus` left/right/verdict, `counter` steps, `ledger` rows, `cycle`
+stages) take `"beats"` on the overlay: the moments he says each part, on
+the overlay's own clock (source seconds with `at`, output seconds with
+`out`), in order. The renderer turns them into the cut's timing, so each
+step lands on his word after tightening. Without beats the steps spread
+evenly over the plate.
+
+```json
+{"type": "plate", "template": "counter", "src": "a", "at": 1412.2, "duration": 7,
+ "beats": [1412.4, 1414.0, 1415.3, 1416.9, 1418.2],
+ "params": {"label": "The perfect day", "steps": "1 day | 1 week | 1 month | 6 months | 1 year"}}
+```
+
 Your own composition: write `output/<project>/plates/<name>.html` and use
 `"file": "plates/<name>.html"`. It is a HyperFrames composition: a root
 `data-composition-id="main"` element with `data-start="0"`,

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: Full-screen escalation counter (Thinker): one big value in Archivo Black that steps up as he escalates ("1 day", "1 week", "1 month", "1 year"), each new value rolling in on its beat, with a mono ledger of the steps so far below and an optional mono label above. params: steps (values separated by "|", e.g. "1 day | 1 week | 1 month"), label (mono line above, "" for none), ground ("solid" or "scrim"), beats (seconds after the start, one per step). defaults: {"label": "", "ground": "solid", "beats": ""} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Archivo Black"; src: url("fonts/ArchivoBlack-Regular.ttf") format("truetype"); }
+      @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #card { position: absolute; inset: 0; }
+      #ground { position: absolute; inset: 0; background: {{brand.background}}; }
+      #ground.scrim { background: color-mix(in srgb, {{brand.background}} 86%, transparent); }
+      #grid {
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(to right, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px),
+          linear-gradient(to bottom, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px);
+        background-size: calc(40px * var(--u)) calc(40px * var(--u));
+        -webkit-mask-image: linear-gradient(to right, black 0%, transparent 42%);
+        mask-image: linear-gradient(to right, black 0%, transparent 42%);
+      }
+      #label { position: absolute; left: 0; right: 0; top: 27%; text-align: center;
+               font-family: "JetBrains Mono", monospace; font-weight: 700; color: {{brand.muted}};
+               font-size: calc(30px * var(--u)); letter-spacing: 0.2em; text-transform: uppercase; }
+      #window { position: absolute; left: 0; right: 0; top: 50%; height: calc(230px * var(--u));
+                transform: translateY(-50%); overflow: hidden; }
+      .value { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+               font-family: "Archivo Black", sans-serif; color: {{brand.text}}; font-size: calc(190px * var(--u));
+               line-height: 1; text-transform: uppercase; white-space: nowrap; }
+      #trail { position: absolute; left: 6%; right: 6%; top: 71%; text-align: center;
+               font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: calc(26px * var(--u));
+               letter-spacing: 0.12em; text-transform: uppercase; }
+      .step { display: inline-block; color: {{brand.muted}}; margin: 0 calc(10px * var(--u)); }
+      .step.now { color: {{brand.accent}}; }
+      .sep { display: inline-block; color: {{brand.border}}; }
+      .voice { color: {{brand.accent}}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="card" class="clip" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="ground" class="{{ground}}"></div>
+        <div id="grid"></div>
+        <div id="label">{{label}}</div>
+        <div id="window"></div>
+        <div id="trail"></div>
+        <div id="steps-text" hidden>{{steps}}</div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const u = {{unit}};
+      const given = "{{beats}}".split(",").map((s) => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+      const steps = document.getElementById("steps-text").innerHTML.split("|").map((s) => s.trim()).filter(Boolean);
+      const n = steps.length;
+      // one beat per step; missing beats are spread evenly over the plate
+      const times = steps.map((_, i) => {
+        const t = given.length === n ? given[i] : 0.3 + (end - 1.2) * (n <= 1 ? 0 : i / (n - 1));
+        return Math.min(Math.max(t, 0.1), end - 0.6);
+      });
+
+      const windowEl = document.getElementById("window");
+      const trail = document.getElementById("trail");
+      steps.forEach((text, i) => {
+        const value = document.createElement("div");
+        value.className = "value";
+        value.id = "value-" + i;
+        value.innerHTML = text;
+        windowEl.appendChild(value);
+        if (i > 0) {
+          const sep = document.createElement("span");
+          sep.className = "sep";
+          sep.id = "sep-" + i;
+          sep.textContent = "/";
+          trail.appendChild(sep);
+        }
+        const step = document.createElement("span");
+        step.className = "step";
+        step.id = "step-" + i;
+        step.innerHTML = text;
+        trail.appendChild(step);
+      });
+      if (!document.getElementById("label").textContent.trim()) document.getElementById("label").remove();
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#ground", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 0)
+        .fromTo("#grid", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power1.out" }, 0.1);
+      if (document.getElementById("label")) {
+        tl.fromTo("#label", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0.15);
+      }
+      tl.set(".value", { opacity: 0 }, 0).set(".step, .sep", { opacity: 0 }, 0);
+      steps.forEach((_, i) => {
+        const at = times[i];
+        if (i > 0) {
+          tl.to("#value-" + (i - 1), { yPercent: -60, opacity: 0, duration: 0.25, ease: "power2.in" }, at)
+            .set("#step-" + (i - 1), { attr: { class: "step" } }, at)
+            .to("#sep-" + i, { opacity: 1, duration: 0.2 }, at);
+        }
+        // each step a little bigger: the escalation is felt, not decorated
+        tl.fromTo("#value-" + i, { yPercent: 60, opacity: 0, scale: 1 + 0.04 * i },
+                  { yPercent: 0, opacity: 1, scale: 1 + 0.04 * i, duration: 0.32, ease: "power3.out" }, at + (i > 0 ? 0.08 : 0))
+          .set("#step-" + i, { attr: { class: "step now" } }, at)
+          .to("#step-" + i, { opacity: 1, duration: 0.25 }, at);
+      });
+      tl.to("#window, #trail, #label, #grid", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.4)
+        .to("#ground", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.32);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

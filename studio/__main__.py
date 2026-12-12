@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import analyze, audio, edl as edls, faces, frames, logos, media, plates, project as projects, publish, qa, render, sfx, thumbnail, transcribe
+from . import analyze, audio, captions, edl as edls, faces, frames, logos, media, plates, project as projects, publish, qa, render, sfx, thumbnail, transcribe
 
 
 def emit(data):
@@ -147,6 +147,7 @@ def cmd_plates(args):
     out_dir = render.render_dir(edl, project) / 'plates'
     out_dir.mkdir(parents=True, exist_ok=True)
     results = []
+    timeline = None
     for number, overlay in enumerate(edl.get('overlays') or []):
         if overlay.get('type') != 'plate' or (args.only and number + 1 not in args.only):
             continue
@@ -156,6 +157,13 @@ def cmd_plates(args):
             continue
         name = overlay.get('template') or Path(overlay['file']).stem
         print(f'plate {number + 1}: {name}', file=sys.stderr, flush=True)
+        if overlay.get('beats'):
+            # beats land on the cut's timing, exactly as in the render
+            timeline = timeline or edls.build_timeline(edl, project)
+            start = captions.overlay_time(overlay, timeline)
+            duration = float(overlay.get('duration', plates.DEFAULT_DURATION))
+            start, _ = edls.steady_span(start, start + duration, timeline)
+            overlay = render.plate_overlay(overlay, start, timeline)
         plate = plates.build(overlay, size, fps, brand, project['dir'], log=out_dir / 'plates.log')
         duration = float(overlay.get('duration', plates.DEFAULT_DURATION))
         strip = plates.preview(plate, size, duration, out_dir / f'plate-{number + 1}-{name}.png')

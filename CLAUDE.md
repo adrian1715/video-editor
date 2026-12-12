@@ -83,7 +83,10 @@ Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
   `output/.cache/plates/` by content hash (bump `PLATE_FORMAT` when the
   build changes). The renderer feeds every `.webm` overlay through the
   libvpx decoder when the codec is VP9/VP8: FFmpeg's native decoders drop
-  alpha. `plates.SOUNDS` gives each template its entrance effect;
+  alpha. A plate's `beats` (source or output seconds) reach the template as
+  `params.beats`, seconds after the plate starts (`plates.timed`, called by
+  `render.plate_overlay`), so build-up steps land on the cut's timing.
+  `plates.SOUNDS` gives each template its entrance effect;
   `plates.capture` wraps `hyperframes capture --skip-vision` and deletes the
   agent instruction files it writes into the capture folder.
 - **Bubble view** (`layout.framing`/`clip_filter`): screen crop moved off

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: Full-screen ledger list (Thinker): numbered rows (mono numbers, Inter text) that land one by one on their beats; the newest row is bright with a voice-blue number, earlier rows settle to muted. For the roadmap, the plan's steps, rapid-fire questions and the recap. params: items (rows separated by "|", *keyword* allowed), title (mono heading, "" for none), ground ("solid" or "scrim"), beats (seconds after the start, one per row). defaults: {"title": "", "ground": "solid", "beats": ""} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Inter"; src: url("fonts/Inter-Bold.ttf") format("truetype"); font-weight: 700; }
+      @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #card { position: absolute; inset: 0; }
+      #ground { position: absolute; inset: 0; background: {{brand.background}}; }
+      #ground.scrim { background: color-mix(in srgb, {{brand.background}} 86%, transparent); }
+      #grid {
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(to right, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px),
+          linear-gradient(to bottom, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px);
+        background-size: calc(40px * var(--u)) calc(40px * var(--u));
+        -webkit-mask-image: linear-gradient(to right, black 0%, transparent 42%);
+        mask-image: linear-gradient(to right, black 0%, transparent 42%);
+      }
+      #content { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 62%; }
+      #title { font-family: "JetBrains Mono", monospace; font-weight: 700; color: {{brand.accent}};
+               letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: calc(26px * var(--u)); }
+      .row { display: flex; align-items: baseline; border-top: calc(2px * var(--u)) solid {{brand.border}}; }
+      .row:last-child { border-bottom: calc(2px * var(--u)) solid {{brand.border}}; }
+      .num { font-family: "JetBrains Mono", monospace; font-weight: 700; color: {{brand.muted}};
+             letter-spacing: 0.08em; flex: 0 0 auto; }
+      .text { font-family: "Inter", sans-serif; font-weight: 700; color: {{brand.muted}}; line-height: 1.2; }
+      .row.now .num { color: {{brand.accent}}; }
+      .row.now .text { color: {{brand.text}}; }
+      .voice { color: {{brand.accent}}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="card" class="clip" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="ground" class="{{ground}}"></div>
+        <div id="grid"></div>
+        <div id="content">
+          <div id="title">{{title}}</div>
+          <div id="rows"></div>
+        </div>
+        <div id="items-text" hidden>{{items}}</div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const u = {{unit}};
+      const given = "{{beats}}".split(",").map((s) => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+      const items = document.getElementById("items-text").innerHTML.split("|").map((s) => s.trim()).filter(Boolean);
+      const n = items.length;
+      const times = items.map((_, i) => {
+        const t = given.length === n ? given[i] : 0.3 + (end - 1.2) * (n <= 1 ? 0 : i / (n - 1));
+        return Math.min(Math.max(t, 0.1), end - 0.6);
+      });
+
+      // fewer rows, bigger type
+      const textSize = n <= 3 ? 56 : n <= 5 ? 46 : n <= 7 ? 38 : 32;
+      const pad = n <= 5 ? 24 : 16;
+      const rows = document.getElementById("rows");
+      items.forEach((text, i) => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.id = "row-" + i;
+        row.style.padding = pad * u + "px 0";
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = String(i + 1).padStart(2, "0");
+        num.style.fontSize = Math.round(textSize * 0.6) * u + "px";
+        num.style.width = textSize * 1.7 * u + "px";
+        const body = document.createElement("div");
+        body.className = "text";
+        body.innerHTML = text;
+        body.style.fontSize = textSize * u + "px";
+        row.appendChild(num);
+        row.appendChild(body);
+        rows.appendChild(row);
+      });
+      const title = document.getElementById("title");
+      if (!title.textContent.trim()) title.remove();
+      else title.style.fontSize = 28 * u + "px";
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#ground", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 0)
+        .fromTo("#grid", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power1.out" }, 0.1);
+      if (document.getElementById("title")) {
+        tl.fromTo("#title", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0.15);
+      }
+      tl.set(".row", { opacity: 0 }, 0);
+      items.forEach((_, i) => {
+        if (i > 0) tl.set("#row-" + (i - 1), { attr: { class: "row" } }, times[i]);
+        tl.set("#row-" + i, { attr: { class: "row now" } }, times[i])
+          .fromTo("#row-" + i, { opacity: 0, x: 14 * u }, { opacity: 1, x: 0, duration: 0.35, ease: "power2.out" }, times[i]);
+      });
+      tl.to("#content, #grid", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.4)
+        .to("#ground", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.32);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -44,6 +44,15 @@ SOUNDS = {
     'stat': ('pop', 0.05),
     'screenshot': ('whoosh', 0.0),
     'title': ('whoosh', 0.0),
+    # Thinker cards are quiet: only the part card announces itself, like a chapter
+    'part': ('whoosh', 0.0),
+    'statement': (None, 0.0),
+    'quote': (None, 0.0),
+    'versus': (None, 0.0),
+    'counter': (None, 0.0),
+    'ledger': (None, 0.0),
+    'cycle': (None, 0.0),
+    'receipt': (None, 0.0),
 }
 CUSTOM_SOUND = ('swoosh', 0.0)
 SOUND_DB = -20   # quieter than pops (-16): a texture under the motion, not an event
@@ -56,6 +65,21 @@ def entrance_sound(overlay):
     if not chosen or chosen == 'none':
         return None
     return chosen, float(overlay.get('sfx_at', offset))
+
+
+def timed(overlay, start, to_output):
+    """The overlay with its "beats" passed to the template as params.beats: seconds after the plate starts.
+
+    "beats" are moments the plate reacts to (each counter step, each ledger row, the verdict),
+    on the overlay's own clock: source seconds when it uses "at", output seconds when it uses "out".
+    `to_output` maps one of those to output seconds; `start` is the plate's output start.
+    """
+    beats = overlay.get('beats')
+    if not beats:
+        return overlay
+    offsets = [max(0.0, to_output(float(t)) - start) for t in beats]
+    params = {**(overlay.get('params') or {}), 'beats': ','.join(f'{o:.2f}' for o in offsets)}
+    return {**overlay, 'params': params}
 
 
 def cache_dir():
@@ -125,6 +149,11 @@ def problems(overlay, project_dir):
     for key in ('image', 'video', 'logo'):
         if key in given and file_param(given[key], project_dir) is None:
             errors.append(f'plate "{path.stem}": {key} file not found: {given[key]}')
+    beats = overlay.get('beats')
+    if beats is not None and not (isinstance(beats, list) and all(isinstance(t, (int, float)) for t in beats)):
+        errors.append('beats must be a list of times (source seconds with "at", output seconds with "out")')
+    elif beats and beats != sorted(beats):
+        errors.append('beats must be in order')
     if overlay.get('duration') is not None and not 0.5 <= float(overlay['duration']) <= 30:
         errors.append('a plate lasts 0.5-30 seconds')
     if npx() is None:

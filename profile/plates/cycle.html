@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- plate: Full-screen cycle diagram (Thinker frameworks): 2-6 stages around a circle joined by hairline arrows, in the brand's ledger look. Stages fade in muted; on each beat the next stage lights up (voice blue, earlier ones bright) and the arrow into it turns blue; one extra beat closes the loop back to the first stage. For loops and vicious circles ("hard times → strong men → good times → weak men"). params: items (stages separated by "|", 1-3 words each), title (mono heading, "" for none), ground ("solid" or "scrim"), beats (seconds after the start: one per stage, plus one to close the loop). defaults: {"title": "", "ground": "solid", "beats": ""} -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width={{width}}, height={{height}}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Inter"; src: url("fonts/Inter-Bold.ttf") format("truetype"); font-weight: 700; }
+      @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Bold.ttf") format("truetype"); font-weight: 700; }
+      :root { --u: {{unit}}; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: {{width}}px; height: {{height}}px; overflow: hidden; background: transparent; }
+      #root { position: relative; width: 100%; height: 100%; }
+      #card { position: absolute; inset: 0; }
+      #ground { position: absolute; inset: 0; background: {{brand.background}}; }
+      #ground.scrim { background: color-mix(in srgb, {{brand.background}} 86%, transparent); }
+      #grid {
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(to right, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px),
+          linear-gradient(to bottom, color-mix(in srgb, {{brand.accent}} 18%, transparent) 1px, transparent 1px);
+        background-size: calc(40px * var(--u)) calc(40px * var(--u));
+        -webkit-mask-image: linear-gradient(to right, black 0%, transparent 42%);
+        mask-image: linear-gradient(to right, black 0%, transparent 42%);
+      }
+      #title { position: absolute; left: 0; right: 0; top: 8%; text-align: center;
+               font-family: "JetBrains Mono", monospace; font-weight: 700; color: {{brand.accent}};
+               font-size: calc(28px * var(--u)); letter-spacing: 0.2em; text-transform: uppercase; }
+      #diagram { position: absolute; inset: 0; }
+      .node { position: absolute; text-align: center; white-space: nowrap;
+              font-family: "Inter", sans-serif; font-weight: 700; font-size: calc(44px * var(--u));
+              color: {{brand.muted}}; }
+      .node.seen { color: {{brand.text}}; }
+      .node.now { color: {{brand.accent}}; }
+      .dot { position: absolute; width: calc(14px * var(--u)); height: calc(14px * var(--u)); border-radius: 50%;
+             background: {{brand.border}}; }
+      .dot.lit { background: {{brand.accent}}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{duration}}" data-width="{{width}}" data-height="{{height}}">
+      <div id="card" class="clip" data-start="0" data-duration="{{duration}}" data-track-index="0">
+        <div id="ground" class="{{ground}}"></div>
+        <div id="grid"></div>
+        <div id="title">{{title}}</div>
+        <div id="diagram">
+          <svg id="arcs" width="{{width}}" height="{{height}}" viewBox="0 0 {{width}} {{height}}">
+            <defs>
+              <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="{{brand.border}}" />
+              </marker>
+              <marker id="head-lit" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="{{brand.accent}}" />
+              </marker>
+            </defs>
+          </svg>
+        </div>
+        <div id="items-text" hidden>{{items}}</div>
+      </div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const end = {{duration}};
+      const u = {{unit}};
+      const W = {{width}};
+      const H = {{height}};
+      const given = "{{beats}}".split(",").map((s) => s.trim()).filter(Boolean).map(Number).filter(Number.isFinite);
+      const items = document.getElementById("items-text").innerHTML.split("|").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+      const n = items.length;
+      const steps = n + 1;   // one beat per stage, one to close the loop
+      const times = Array.from({ length: steps }, (_, i) => {
+        const t = given.length > i ? given[i] : 0.9 + (end - 1.6) * (steps <= 1 ? 0 : i / (steps - 1));
+        return Math.min(Math.max(t, 0.1), end - 0.6);
+      });
+
+      const title = document.getElementById("title");
+      if (!title.textContent.trim()) title.remove();
+      const cx = W / 2;
+      const cy = H * (title.isConnected ? 0.54 : 0.5);
+      const r = Math.min(W, H) * 0.3;
+      const angle = (i) => -Math.PI / 2 + (2 * Math.PI * i) / n;   // first stage at the top, then clockwise
+      const point = (a, radius) => [cx + radius * Math.cos(a), cy + radius * Math.sin(a)];
+
+      const diagram = document.getElementById("diagram");
+      const svg = document.getElementById("arcs");
+      items.forEach((text, i) => {
+        const a = angle(i);
+        const [dx, dy] = point(a, r);
+        const dot = document.createElement("div");
+        dot.className = "dot";
+        dot.id = "dot-" + i;
+        dot.style.left = dx + "px";
+        dot.style.top = dy + "px";
+        diagram.appendChild(dot);
+        // the label sits outside the circle, pushed further on the sides so it never crosses an arrow
+        const [lx, ly] = point(a, r + (54 + 120 * Math.abs(Math.cos(a))) * u);
+        const node = document.createElement("div");
+        node.className = "node";
+        node.id = "node-" + i;
+        node.innerHTML = text;
+        node.style.left = lx + "px";
+        node.style.top = ly + "px";
+        diagram.appendChild(node);
+        // arrow from this stage to the next, along the circle, stopping short of both dots
+        const gap = Math.min(0.32, Math.PI / n - 0.08);
+        const [x1, y1] = point(a + gap, r);
+        const [x2, y2] = point(angle(i + 1) - gap, r);
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("id", "arc-" + i);
+        path.setAttribute("d", `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "{{brand.border}}");
+        path.setAttribute("stroke-width", 3 * u);
+        path.setAttribute("marker-end", "url(#head)");
+        svg.appendChild(path);
+      });
+
+      const tl = gsap.timeline({ paused: true });
+      tl.set(".node, .dot", { xPercent: -50, yPercent: -50 }, 0)
+        .fromTo("#ground", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 0)
+        .fromTo("#grid", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power1.out" }, 0.1);
+      if (title.isConnected) tl.fromTo("#title", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 0.15);
+      items.forEach((_, i) => {
+        const length = document.getElementById("arc-" + i).getTotalLength();
+        tl.fromTo("#dot-" + i, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.3, ease: "power2.out" }, 0.25 + 0.1 * i)
+          .fromTo("#node-" + i, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0.3 + 0.1 * i)
+          .fromTo("#arc-" + i, { attr: { "stroke-dasharray": length, "stroke-dashoffset": length } },
+                  { attr: { "stroke-dashoffset": 0 }, duration: 0.5, ease: "power2.out" }, 0.4 + 0.1 * i);
+      });
+      // light the loop: stage i on beat i (its incoming arrow turns blue), then the last arrow closes it
+      for (let i = 0; i < steps; i++) {
+        const at = times[i];
+        const stage = i % n;
+        if (i > 0) {
+          const arc = "#arc-" + ((i - 1) % n);
+          tl.set(arc, { attr: { stroke: "{{brand.accent}}", "marker-end": "url(#head-lit)" } }, at);
+          tl.set("#node-" + ((i - 1) % n), { attr: { class: "node seen" } }, at);
+        }
+        tl.set("#node-" + stage, { attr: { class: "node now" } }, at)
+          .set("#dot-" + stage, { attr: { class: "dot lit" } }, at)
+          .fromTo("#node-" + stage, { scale: 1 }, { scale: 1.08, duration: 0.18, yoyo: true, repeat: 1, ease: "power1.inOut" }, at);
+      }
+      tl.to("#diagram, #title, #grid", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.4)
+        .to("#ground", { opacity: 0, duration: 0.3, ease: "power2.in" }, end - 0.32);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

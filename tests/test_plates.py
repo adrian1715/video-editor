@@ -26,7 +26,8 @@ class FillTests(unittest.TestCase):
 
     def test_every_template_fills_with_its_defaults_and_sample_params(self):
         found = plates.templates()
-        self.assertTrue({'lower-third', 'stat', 'screenshot', 'title'} <= set(found))
+        self.assertTrue({'lower-third', 'stat', 'screenshot', 'title', 'statement', 'part', 'quote', 'versus',
+                         'counter', 'ledger', 'cycle', 'receipt'} <= set(found))
         image = next((Path(__file__).parent.parent / 'assets').rglob('*.png'), None) or Path(__file__)
         for name, info in found.items():
             params = {key: 'Sample' for key in info['params'] if key not in info['defaults']}
@@ -39,6 +40,29 @@ class FillTests(unittest.TestCase):
             self.assertNotIn('{{', text, name)
             self.assertIn('data-duration="4"', text, name)
             self.assertTrue(text.lstrip().lower().startswith('<!doctype html>'), f'{name}: comment before doctype')
+
+
+class BeatTests(unittest.TestCase):
+    def test_no_beats_leaves_the_overlay_alone(self):
+        overlay = {'type': 'plate', 'template': 'counter', 'params': {'steps': 'a | b'}}
+        self.assertIs(plates.timed(overlay, 5.0, float), overlay)
+
+    def test_beats_become_seconds_after_the_plate_starts(self):
+        overlay = {'type': 'plate', 'template': 'counter', 'params': {'steps': 'a | b'}, 'beats': [100.0, 101.5]}
+        timed = plates.timed(overlay, 20.0, lambda t: t - 79.0)   # source 100 plays at output 21
+        self.assertEqual(timed['params']['beats'], '1.00,2.50')
+        self.assertEqual(timed['params']['steps'], 'a | b')
+        self.assertNotIn('beats', overlay['params'])   # the EDL's overlay is not changed
+
+    def test_a_beat_before_the_start_clamps_to_zero(self):
+        overlay = {'type': 'plate', 'template': 'ledger', 'params': {'items': 'a'}, 'beats': [3.0]}
+        self.assertEqual(plates.timed(overlay, 5.0, float)['params']['beats'], '0.00')
+
+    def test_beats_reach_the_filled_template(self):
+        overlay = plates.timed({'type': 'plate', 'template': 'counter', 'params': {'steps': '1 day | 1 week'},
+                                'beats': [1.0, 2.0]}, 0.5, float)
+        text, _, _ = plates.prepare(overlay, (1920, 1080), 30, BRAND, Path('.'))
+        self.assertIn('"0.50,1.50"', text)
 
 
 class CacheTests(unittest.TestCase):
@@ -86,6 +110,12 @@ class ValidationTests(unittest.TestCase):
         errors = self.errors({'type': 'plate', 'template': 'screenshot', 'params': {'image': 'missing.png'}})
         self.assertTrue(any('image file not found' in e for e in errors))
 
+    def test_beats_must_be_times_in_order(self):
+        base = {'type': 'plate', 'template': 'counter', 'params': {'steps': 'a | b'}}
+        self.assertEqual(self.errors({**base, 'beats': [10.0, 10.5]}), [])
+        self.assertTrue(any('list of times' in e for e in self.errors({**base, 'beats': 'soon'})))
+        self.assertTrue(any('in order' in e for e in self.errors({**base, 'beats': [11.0, 10.0]})))
+
     def test_without_node_it_says_so(self):
         self.edl['overlays'] = [{'type': 'plate', 'template': 'lower-third', 'params': {'name': 'A'}, 'src': 'a', 'at': 10.0}]
         with mock.patch.object(plates, 'npx', return_value=None):
@@ -116,6 +146,21 @@ class RendererTests(unittest.TestCase):
         self.assertEqual(inputs[inputs.index('-i') - 2:inputs.index('-i') + 2], ['-c:v', 'libvpx-vp9', '-i', Path('plate.webm')])
         self.assertNotIn('fade=', chains[0][0])
         self.assertEqual((chains[0][2], chains[0][3]), ('0', '0'))   # full frame by default
+
+    def test_plate_beats_follow_the_cut(self):
+        # "four" is beat 2; the plate starts on "two". Beats are measured on the output clock.
+        ws = evenly('one two three four five six', start=10.0)
+        two, four = ws[1]['start'], ws[3]['start']
+        self.edl['overlays'] = [{'type': 'plate', 'template': 'counter', 'params': {'steps': 'a | b'},
+                                 'src': 'a', 'at': two, 'beats': [two, four]}]
+        with mock.patch.object(plates, 'build', return_value=Path('plate.webm')) as build, \
+                mock.patch.object(plates, 'video_codec', return_value='vp9'):
+            render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        beats = build.call_args[0][0]['params']['beats'].split(',')
+        start = edls.to_output(self.timeline, 'a', two)
+        expected = edls.to_output(self.timeline, 'a', four) - start
+        self.assertEqual(beats[0], '0.00')
+        self.assertAlmostEqual(float(beats[1]), expected, places=2)
 
     def test_webm_video_overlay_keeps_its_alpha(self):
         self.edl['overlays'] = [{'type': 'video', 'file': 'broll.webm', 'src': 'a', 'at': 10.0}]

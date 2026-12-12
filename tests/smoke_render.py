@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault('STUDIO_OUTPUT', tempfile.mkdtemp(prefix='studio-smoke-'))
 
-from studio import audio, media, project as projects, qa, render  # noqa: E402
+from studio import audio, media, plates, project as projects, qa, render  # noqa: E402
 
 
 def main():
@@ -62,8 +62,22 @@ def main():
                      {'src': 'a', 'start': 12.0, 'end': 15.2, 'view': 'fit'}],
         'music': music,
     }
+    deliverables = [('youtube', long_form), ('short-1', short)]
+    if plates.npx():
+        # Thinker essay: essay pacing, no captions, full-screen cards whose steps land on beats
+        deliverables.append(('thinker', {
+            'title': 'Smoke thinker', 'format': 'thinker',
+            'segments': [{'src': 'a', 'start': 0.0, 'end': 9.2}, {'src': 'a', 'start': 10.0, 'end': 15.2}],
+            'overlays': [
+                {'type': 'plate', 'template': 'part', 'src': 'a', 'at': 0.0, 'duration': 2.5,
+                 'params': {'number': '1', 'total': '4', 'title': 'The *lazy* brain'}},
+                {'type': 'plate', 'template': 'counter', 'src': 'a', 'at': 4.0, 'duration': 4.5,
+                 'beats': [4.0, 6.0, 8.0], 'params': {'steps': '1 day | 1 week | 1 year'}},
+            ],
+            'music': music,
+        }))
     results = {}
-    for name, edl in (('youtube', long_form), ('short-1', short)):
+    for name, edl in deliverables:
         path = edits / f'{name}.json'
         media.write_json(path, edl)
         rendered = render.render(path)

@@ -45,6 +45,12 @@ There is no second accent colour.
   word up, never replaces it.
 - **Motion is quiet.** Short fades; the only movement is the caption pop
   and the punch zoom. No bouncing overlays.
+- **Essay cards** (Thinker, full screen): the `background` ground with the
+  hero grid, sentences in Inter Bold in **sentence case** (the one place
+  long text isn't uppercase: a sentence reads, a shout doesn't), titles
+  in Archivo Black uppercase, labels and numbers in mono. One keyword in
+  `voice` per card. Fades only (0.3-0.45 s), no bounces. No serif type,
+  classical art or stock imagery: that is someone else's look.
 - **The only texture** is the hero grid: faint `voice` hairlines at a 40px
   pitch fading in from one side (thumbnails use it automatically).
 
