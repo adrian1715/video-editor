@@ -18,3 +18,5 @@ assets/music/own/*
 # Old whisper.cpp binaries/models (no longer used; safe to delete)
 bin/
 models/
+# Adrian's essays and scripts stay private until published
+scripts/
