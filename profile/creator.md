@@ -46,12 +46,26 @@ underestimated or unsure which path to take.
 - Keep his humour and personality beats even when they are not
   "informative"; cut rambling, not character.
 
+### His essay voice (Thinker)
+
+From his essays (e.g. `scripts/the-lazy-brain.md`): he sounds like a friend who has read the
+research and argues with you about it, not a guru talking down. Casual and profane
+("cheer the fuck up!"); jokes that undercut the big claim (the flying car);
+objections he imagines from the viewer and answers ("Holy shit Adrian, you sound like my mom"
+/ "Yes son, I know"); questions that make the viewer commit ("please
+answer it honestly"); thought experiments and escalation (one day, a week,
+a year); receipts (real sources, memes); analogies from everyday life (a
+storm and a house, watering a garden); honesty about his own struggles
+("even I struggle with that a lot"); and he always ends in hope: "We'll
+make it. Underdogs win." The edit protects every one of these devices
+(formats/thinker.md).
+
 ## Formats (pick one per video; see formats/)
 
 | Format | What it is | Typical length (a reference; the content decides) |
 |---|---|---|
 | Builder | Do something, document it, tell the story (devlogs: Producer, Wise Fight, TU Dating, music production, Zeph's Crew, One More Night) | 5-8 min (3-5 min minimum viable) |
-| Thinker | Question something, explore it, share a perspective (video essays on creativity, focus, ambition, boredom, resilience) | 6-12 min |
+| Thinker | Long video essay: question something, take a position, give the viewer something to do (creativity, focus, ambition, boredom, discipline, technology, culture); usually scripted from his own essays | 25-35 min (short version 6-12 min when the material is thin) |
 | Tutorial | How-to from a screen recording (e.g. building a Chrome extension) | 6-15 min |
 | Vlog | Week-in-the-life / behind the scenes | 5-10 min |
 | Music | Covers, performances, production sessions | song length / 1-5 min |
@@ -59,8 +73,8 @@ underestimated or unsure which path to take.
 | Short | Vertical 20-60 s standalone moment (Shorts / Reels / TikTok) | 20-60 s |
 
 Builder structure: Hook → Context → Attempt → Obstacle/Result → Lesson & next
-step. Thinker structure: Question → Problem → Exploration → Perspective →
-Implications → Final thought (an honest open question is fine).
+step. Thinker structure (long): Cold open → Stakes & confession → Roadmap →
+Parts 1-N → The plan → Recap → Close & sign-off (see formats/thinker.md).
 
 ## Platforms
 

@@ -9,6 +9,9 @@ PACING = {
     # max_gap: longest pause left in; pad_in/pad_out: air kept before/after speech.
     'fast': {'max_gap': 0.30, 'pad_in': 0.10, 'pad_out': 0.12},
     'medium': {'max_gap': 0.35, 'pad_in': 0.10, 'pad_out': 0.14},
+    # Video essays (Thinker): as tight as fast, with a little more air after each phrase.
+    # Held beats (a question to the viewer) are kept by ending the segment after the pause.
+    'essay': {'max_gap': 0.30, 'pad_in': 0.10, 'pad_out': 0.16},
     'relaxed': {'max_gap': 0.80, 'pad_in': 0.15, 'pad_out': 0.25},
 }
 MIN_CLIP = 0.5      # never produce clips shorter than this (they flicker)

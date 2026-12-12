@@ -44,6 +44,14 @@ class TimelineTests(unittest.TestCase):
         for clip in timeline['clips']:
             self.assertAlmostEqual(clip['duration'] * 30, round(clip['duration'] * 30), places=6)
 
+    def test_held_beat_after_question_survives(self):
+        # Thinker: a question segment ends 1.2 s after its last word ("five" ends at ~11.7) to hold the beat.
+        edl = make_edl([{'src': 'a', 'start': 10.0, 'end': 12.9}, {'src': 'a', 'start': 20.0, 'end': 21.7}],
+                       pacing='essay')
+        timeline = edls.build_timeline(edl, self.project)
+        first = [c for c in timeline['clips'] if c['segment'] == 0]
+        self.assertAlmostEqual(first[-1]['end'], 12.9, places=1)
+
     def test_validation_catches_missing_camera(self):
         edl = make_edl([{'src': 'a', 'start': 10.0, 'end': 11.0, 'view': 'cam'}])
         errors, _ = edls.validate(edl, self.project)

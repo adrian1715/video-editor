@@ -49,7 +49,7 @@
   },
   "formats": {
     "builder": {"pacing": "medium", "zoom": {"punch": 1.08}},
-    "thinker": {"pacing": "relaxed", "zoom": {"punch": 1.05}, "music": {"volume": -28}},
+    "thinker": {"pacing": "essay", "zoom": {"punch": 1.05}, "captions": {"style": "none"}, "music": {"volume": -28}},
     "tutorial": {"pacing": "medium", "zoom": {"punch": 1.0}, "captions": {"style": "none"}},
     "vlog": {"pacing": "fast", "zoom": {"punch": 1.1}},
     "highlights": {"pacing": "medium"},

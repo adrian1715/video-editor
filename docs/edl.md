@@ -63,7 +63,7 @@ the gridded overview sheets).
 | `aspect` | `16:9` (default), `9:16` (makes it a short), `1:1`, `4:5` |
 | `resolution` | Short side in px (default 1080) |
 | `fps` | Output frame rate (default: source rate snapped to 24/25/30/50/60) |
-| `pacing` | Tightening inside segments: `fast`, `medium`, `relaxed`, `none` |
+| `pacing` | Tightening inside segments: `fast`, `medium`, `essay` (Thinker: tight, a little air after phrases), `relaxed`, `none`. A pause after a segment's last word is kept up to its `end`: end a segment after the pause to hold a beat |
 | `zoom.punch` | Zoom used on every other jump cut (1.0 disables punch-ins) |
 | `cam.zoom` | Extra zoom for `cam` views and the webcam half of `split`, centred on `face` (style: 1.25 long, 1.15 shorts) so the shot is about Adrian, not the room |
 | `dead_air` | `true` (default): words are trimmed to audible speech before tightening, so pauses Whisper folded into words get cut too |

@@ -34,6 +34,16 @@ class TightenTests(unittest.TestCase):
         clips = tighten.tighten(ws, 0.0, 1.5, 'medium')
         self.assertGreaterEqual(clips[0][0], 0.4)
 
+    def test_essay_pause_after_segment_end_is_held(self):
+        # A question to the viewer: the editor ends the segment 1.2 s after the last word to hold the beat.
+        ws = words([('answer', 0.0, 0.4), ('it', 0.45, 0.6), ('honestly', 0.65, 1.2)])
+        clips = tighten.tighten(ws, 0.0, 2.4, 'essay')
+        self.assertEqual(clips, [(0.0, 2.4)])
+
+    def test_essay_cuts_pauses_inside_a_segment(self):
+        ws = words([('first', 0.0, 0.4), ('thought', 0.45, 0.9), ('second', 1.5, 2.0)])
+        self.assertEqual(len(tighten.tighten(ws, 0.0, 2.0, 'essay')), 2)
+
     def test_portuguese_um_is_a_word(self):
         ws = words([('é', 0.0, 0.2), ('um', 0.25, 0.4), ('projeto', 0.45, 1.0)])
         self.assertEqual(len(tighten.tighten(ws, 0.0, 1.0, 'medium', language='pt')), 1)

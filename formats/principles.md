@@ -53,7 +53,9 @@ not a second longer:
 - Pattern interrupts: some visual change every ~5-10 s in fast formats
   (punch-in zoom, screen/cam switch, text pop, image). Not on every line;
   repetition becomes noise.
-- Long-form talking head: 15-30 s maximum without a visual change.
+- Long-form talking head: 15-30 s maximum without a visual change
+  (Thinker essays: see thinker.md, which counts a jump cut as a change and
+  puts a visual beat every 30-60 s).
 
 ## Visual language
 
@@ -65,7 +67,8 @@ not a second longer:
 - **Captions:** shorts always (bold, word-by-word). Long-form: clean
   captions by default (most viewers watch with sound, but captions help
   retention and non-native viewers); `none` for tutorials with dense code
-  on screen, or when they cover important visuals.
+  on screen, when they cover important visuals, and for Thinker essays
+  (full-screen cards carry the key lines instead).
 - **Text pops** (`pop`): numbers, results, key words, jokes ("0 USERS",
   "3 DAYS LATER"). 1-3 words. One every 30-90 s in long-form at most.
 - **Chapter cards** for long-form sections (also become YouTube chapters).

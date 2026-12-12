@@ -236,6 +236,7 @@ npm run feedback -- "<project>" "too many zooms, love the captions"   # filed at
 | `profile/brand.md` | Your brand design system for video: colours, fonts, overlay and thumbnail rules, how titles and descriptions are worded. |
 | `profile/style.json` | The numbers: colours, fonts, caption looks, pacing, zoom, music level, defaults per format. |
 | `formats/*.md` | The editing playbooks: principles, then Builder, Thinker, Tutorial, Vlog, Highlights, Music, Short. |
+| `scripts/*.md` | Adrian's essays and scripts for upcoming videos (git-ignored: they stay private until published); copied into `output/<project>/script-reference.md` when the footage is edited. |
 
 ## Music and sound
 
