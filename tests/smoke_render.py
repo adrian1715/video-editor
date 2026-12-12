@@ -73,6 +73,9 @@ def main():
                  'params': {'number': '1', 'total': '4', 'title': 'The *lazy* brain'}},
                 {'type': 'plate', 'template': 'counter', 'src': 'a', 'at': 4.0, 'duration': 4.5,
                  'beats': [4.0, 6.0, 8.0], 'params': {'steps': '1 day | 1 week | 1 year'}},
+                # b-roll timelapse: 2 s of output covering 16 s of the source
+                {'type': 'video', 'file': str(source), 'from': 20.0, 'speed': 8, 'src': 'a', 'at': 11.0,
+                 'duration': 2.0, 'position': 'full'},
             ],
             'music': music,
         }))

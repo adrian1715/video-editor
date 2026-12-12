@@ -11,6 +11,8 @@ assets/fonts/
 assets/sfx/
 assets/models/
 assets/logos/
+# Index of Adrian's own footage (his paths and notes): local only
+assets/broll/
 assets/music/library/
 # Adrian's own songs stay local
 assets/music/own/*

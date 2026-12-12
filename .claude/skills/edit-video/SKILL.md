@@ -151,6 +151,23 @@ Craft notes:
   product or a site he gave, `python -m studio capture <url> --project
   output/<project>` saves PNGs; look at the contact sheet and pick one. Never
   capture sites he didn't give, and say so if a page is behind a login.
+- His own footage as b-roll: when he mentions something his archive shows
+  (writing, coding, studying, the gym, a past project, his apps),
+  `python -m studio broll find <topic>` ranks his indexed clips; look at the
+  match's `sheet`, then `python -m studio broll frames <id> --start --end`
+  to pick the exact moment (clips from his `B-roll` folder rank first: he
+  set them aside for this), and cut to it as a muted `video` overlay
+  (`file`, `from`, `duration` 2-4 s, `position: full`) while he keeps
+  talking. Never use a file marked private, and check every frame you use
+  against the hard rules (other people, private screens, DMs, emails). If
+  `find` shows clips without a description, look at their sheets and
+  describe them (`broll note <id> --description ... --tags ...`, or
+  `--private`). Long recordings (the TimeLaps sessions run 1.5-2+ hours in
+  real time): use the timestamped moments in their description, or make a
+  dense sheet (`broll frames <id> --every <duration/24>`) and write the good
+  moments into the description so the next edit doesn't redo it; play
+  real-time desk footage at `speed` 20-60. New footage since the last scan:
+  `python -m studio broll scan`.
 - Bubble view (when `features.bubble` is on): for screen-recording
   stretches where his face matters (explaining, reacting) but the screen is
   the subject. Needs the `camera` box; the bubble goes to the webcam's corner
@@ -277,4 +294,4 @@ wish so it can be built later, and say it isn't possible yet.
   automatic B-roll from the internet are not implemented; brand logos are,
   through `python -m studio logo`; motion plates, through `plate` overlays
   and `python -m studio plates`; page screenshots, through `python -m studio
-  capture`).
+  capture`; his own archive as b-roll, through `python -m studio broll`).

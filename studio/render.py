@@ -134,7 +134,9 @@ def overlay_inputs(edl, timeline, first_index, work_dir=None, log_file=None):
                                  edls.style()['brand'], plates.project_dir_of(edl), log=log_file)
             inputs += ['-t', f'{duration:.3f}', *plates.decoder_args(plate), '-i', plate]
         else:
-            inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration:.3f}',
+            # speed > 1 plays the clip faster (a timelapse of real-time desk footage): read that much more of it
+            speed = float(overlay.get('speed', 1))
+            inputs += ['-ss', f'{float(overlay.get("from", 0)):.3f}', '-t', f'{duration * speed:.3f}',
                        *plates.decoder_args(overlay['file']), '-i', overlay['file']]
         position = overlay.get('position', 'full' if is_plate else 'center')
         size = overlay.get('size')   # share of the output width (logos: ~0.2)
@@ -163,7 +165,9 @@ def overlay_inputs(edl, timeline, first_index, work_dir=None, log_file=None):
         # plates animate themselves; everything else gets a short alpha fade in and out
         fades = '' if is_plate else (f'fade=t=in:st=0:d=0.15:alpha=1,'
                                      f'fade=t=out:st={max(0, duration - 0.2):.3f}:d=0.2:alpha=1,')
-        chains.append((f'[{index}:v]{fit},format=yuva420p,{fades}setpts=PTS-STARTPTS+{start:.3f}/TB[{label}]',
+        speed = float(overlay.get('speed', 1)) if overlay['type'] == 'video' else 1.0
+        retime = f'setpts=(PTS-STARTPTS)/{speed:g},' if speed != 1 else ''
+        chains.append((f'[{index}:v]{retime}{fit},format=yuva420p,{fades}setpts=PTS-STARTPTS+{start:.3f}/TB[{label}]',
                        label, x, y, start, start + duration))
         index += 1
     return inputs, chains

@@ -28,7 +28,7 @@ python -m unittest tests.test_timeline.SnapTests.test_end_inside_word_includes_i
 python tests/smoke_render.py                       # real FFmpeg render of synthetic footage; exits 1 on QA problems
 npm run setup                                      # deps, fonts, sfx, starter music (setup -- --check to only report)
 npm run edit -- "<video>" [--review|--go] [--length 5-8] [--notes ...] [--fix ...]   # full pipeline via headless Claude Code
-python -m studio <prepare|takes|frames|check|render|qa|thumbnail|publish|deliver|music|sfx|logo|plates|capture|transcript|feedback> ...
+python -m studio <prepare|takes|frames|check|render|qa|thumbnail|publish|deliver|music|sfx|logo|plates|capture|broll|transcript|feedback> ...
 ```
 
 Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
@@ -93,6 +93,16 @@ Set `STUDIO_OUTPUT` to redirect `output/` (the smoke test uses a temp dir).
   the webcam (`exclude_camera`), face cropped square from the camera box and
   masked to a circle with `geq` + `alphamerge` (optional brand ring), placed
   in the webcam's corner unless `bubble.corner` says otherwise.
+- **B-roll library** (`broll.py`): an index of Adrian's own footage
+  (default `~/Videos/Content Creation`, his organised creative footage; the rest
+  of `~/Videos` is raw OBS recordings and other videos; files are never copied or changed) in
+  `assets/broll/library.json` (git-ignored: his paths and notes) with a
+  12-frame sheet per file. Tags come from folder and file names; the
+  editor adds descriptions and `private` flags (`broll note`). Rescans keep
+  notes (files are matched by path, then fingerprint; a moved file's path tags
+  are rebuilt), drop entries outside the roots, skip files written in
+  the last 10 minutes (still recording) and mark vanished files `missing`.
+  Clips go into an edit as muted `video` overlays.
 - **Logos** (`logos.py`): Wikidata P154 → Wikimedia image → brand-coloured
   card in `assets/logos/` (git-ignored), used as `image` overlays.
 - **Orchestration** (`edit.js`): prepare → `claude -p` with a restricted

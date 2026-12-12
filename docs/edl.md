@@ -108,7 +108,7 @@ the gridded overview sheets).
 | `chapter` | Mono label (JetBrains Mono, voice blue on a dark plate) top-left; also a YouTube chapter | `text`, optional `title` (chapter name if different), `show: false` for description-only |
 | `lower` | Name/label on a brand-blue plate, bottom-left | `text` |
 | `image` | Picture overlay | `file`, `position`: `center`, `full`, `right`, `left`; `size`: share of the output width (logos ~0.18-0.25) |
-| `video` | B-roll overlay (muted) | `file`, `from` (seconds into that file), `position` |
+| `video` | B-roll overlay (muted): his own footage from `python -m studio broll find` | `file`, `from` (seconds into that file), `position` (`full` for b-roll), `speed` (1; 20-60 turns real-time desk footage into a timelapse: `duration` 3 at `speed` 30 covers 90 s of work) |
 | `list` | Numbered list that builds up on one side | `items`: `[{"text": "Likes", "at": source seconds}]`, optional `title`, `position`: `left` (default) or `right`; `duration` (default 5) is the whole list's time on screen |
 | `plate` | Motion plate: an animated graphic rendered from HTML by HyperFrames (see below) | `template` (from `profile/plates/`) **or** `file` (your own composition), `params`; `position` (default `full`) |
 

@@ -175,6 +175,26 @@ class RendererTests(unittest.TestCase):
             inputs, _ = render.overlay_inputs(self.edl, self.timeline, first_index=2)
         self.assertNotIn('-c:v', inputs[:inputs.index('-i')])
 
+    def test_sped_up_video_reads_more_footage_and_retimes_it(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': 'desk.mp4', 'src': 'a', 'at': 10.0, 'duration': 2.0,
+                                 'from': 600.0, 'speed': 30, 'position': 'full'}]
+        inputs, chains = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        read = float(inputs[inputs.index('-t') + 1])
+        self.assertAlmostEqual(read, 30 * (chains[0][5] - chains[0][4]), places=2)
+        self.assertIn('setpts=(PTS-STARTPTS)/30,', chains[0][0])
+
+    def test_normal_speed_video_is_not_retimed(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': 'desk.mp4', 'src': 'a', 'at': 10.0, 'duration': 2.0}]
+        _, chains = render.overlay_inputs(self.edl, self.timeline, first_index=2)
+        self.assertNotIn('/1,', chains[0][0])
+        self.assertEqual(chains[0][0].count('setpts'), 1)
+
+    def test_speed_is_validated(self):
+        self.edl['overlays'] = [{'type': 'video', 'file': __file__, 'src': 'a', 'at': 10.0, 'speed': 500}]
+        self.assertTrue(any('speed' in e for e in edls.validate(self.edl, self.project)[0]))
+        self.edl['overlays'] = [{'type': 'pop', 'text': 'x', 'src': 'a', 'at': 10.0, 'speed': 2}]
+        self.assertTrue(any('only for video' in e for e in edls.validate(self.edl, self.project)[0]))
+
     def test_mp4_video_overlay_uses_the_default_decoder(self):
         self.edl['overlays'] = [{'type': 'video', 'file': 'broll.mp4', 'src': 'a', 'at': 10.0}]
         inputs, _ = render.overlay_inputs(self.edl, self.timeline, first_index=2)

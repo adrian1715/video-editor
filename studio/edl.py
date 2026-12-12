@@ -140,6 +140,11 @@ def validate(edl, project):
             errors.append(f'overlay {i + 1}: a list needs "items": [{{"text": "...", "at": source seconds}}]')
         if ov.get('type') == 'image' and ov.get('size') is not None and not 0.05 <= float(ov['size']) <= 1:
             errors.append(f'overlay {i + 1}: size is a share of the output width, 0.05-1')
+        if ov.get('speed') is not None:
+            if ov.get('type') != 'video':
+                errors.append(f'overlay {i + 1}: speed is only for video overlays')
+            elif not (isinstance(ov['speed'], (int, float)) and 0.25 <= ov['speed'] <= 120):
+                errors.append(f'overlay {i + 1}: speed must be 0.25-120 (1 = normal; 30 = a minute in two seconds)')
         if ov.get('type') in ('image', 'video') and not Path(ov.get('file', '')).exists():
             errors.append(f'overlay {i + 1}: file not found: {ov.get("file")}')
         if ov.get('type') == 'plate':

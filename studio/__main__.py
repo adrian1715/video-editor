@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import analyze, audio, captions, edl as edls, faces, frames, logos, media, plates, project as projects, publish, qa, render, sfx, thumbnail, transcribe
+from . import analyze, audio, broll, captions, edl as edls, faces, frames, logos, media, plates, project as projects, publish, qa, render, sfx, thumbnail, transcribe
 
 
 def emit(data):
@@ -171,6 +171,31 @@ def cmd_plates(args):
     emit({'plates': results, 'note': 'Look at every preview strip (20%, 50%, 80% of each plate) before rendering the edit.'})
 
 
+def cmd_broll(args):
+    """Adrian's own footage as b-roll: index it, describe it, find it, look closer."""
+    if args.action == 'scan':
+        emit(broll.scan(args.root or None, log=lambda line: print(line, file=sys.stderr, flush=True)))
+    elif args.action == 'find':
+        emit({'matches': broll.find(' '.join(args.words), limit=args.limit, include_private=args.all),
+              'note': 'Look at a match\'s sheet before using it; broll frames <id> --start --end for the exact moment.'})
+    elif args.action == 'note':
+        if not args.words:
+            raise SystemExit('broll note <id> [--description ...] [--tags a,b] [--private | --public]')
+        private = True if args.private else False if args.public else None
+        tags = args.tags.split(',') if args.tags else None
+        emit(broll.note(args.words[0], args.description, tags, private))
+    elif args.action == 'frames':
+        if not args.words:
+            raise SystemExit('broll frames <id> [--start S] [--end S] [--every S]')
+        emit(broll.frame_sheet(args.words[0], args.start, args.end, args.every))
+    elif args.action == 'list':
+        index = broll.load()
+        emit({'roots': index.get('roots'), 'files': [
+            {'id': fid, 'path': e['path'], 'duration': e['duration'], 'tags': e['tags'], 'description': e['description'],
+             'private': e.get('private', False), 'missing': e.get('missing', False), 'sheet': e.get('sheet')}
+            for fid, e in index.get('files', {}).items()]})
+
+
 def cmd_capture(args):
     """Screenshots of a web page (an app, a product site) for `screenshot` plates."""
     name = args.name or re.sub(r'[^a-z0-9]+', '-', re.sub(r'^https?://(www\.)?', '', args.url.lower())).strip('-')[:40]
@@ -256,6 +281,21 @@ def main(argv=None):
     p.add_argument('edl', nargs='?')
     p.add_argument('--only', type=int, nargs='+', help='overlay numbers (1-based) to render')
     p.set_defaults(func=cmd_plates)
+
+    p = sub.add_parser('broll', help="Adrian's own footage as b-roll: scan, list, find, note, frames")
+    p.add_argument('action', choices=['scan', 'list', 'find', 'note', 'frames'])
+    p.add_argument('words', nargs='*', help='find: the topic; note/frames: the file id')
+    p.add_argument('--root', action='append', help='scan: a folder to index (default ~/Videos; repeatable)')
+    p.add_argument('--limit', type=int, default=8)
+    p.add_argument('--all', action='store_true', help='find: include files marked private')
+    p.add_argument('--description')
+    p.add_argument('--tags', help='note: comma-separated tags to add')
+    p.add_argument('--private', action='store_true', help='note: never suggest this file')
+    p.add_argument('--public', action='store_true', help='note: undo --private')
+    p.add_argument('--start', type=float)
+    p.add_argument('--end', type=float)
+    p.add_argument('--every', type=float)
+    p.set_defaults(func=cmd_broll)
 
     p = sub.add_parser('capture', help='screenshot a web page for screenshot plates (HyperFrames, local)')
     p.add_argument('url')

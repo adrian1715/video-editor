@@ -191,6 +191,25 @@ It only captures pages you give it or your own products; pages behind a
 login come out as the login page. HyperFrames' optional AI image captioning
 is always turned off, so nothing but the page visit leaves your machine.
 
+### Your own footage as b-roll
+
+```powershell
+npm run studio -- broll scan                 # index ~/Videos/Content Creation (or --root <folder>); run again for new footage
+npm run studio -- broll find "deep work"     # ranked clips with a contact sheet each
+npm run studio -- broll note <id> --private  # never suggest this file
+```
+
+The editor indexes your recordings where they are (nothing is copied,
+moved or changed), describes what's in each one, and cuts to a few seconds
+of real footage when you talk about it: writing sessions, desk
+timelapses, coding, your apps, music. Personal or sensitive files are
+marked private and never suggested. The index lives in `assets/broll/`
+and is git-ignored, so your paths and notes stay on this machine. A file
+written to in the last 10 minutes is skipped (it may still be recording).
+Only `Videos/Content Creation` counts as your content (the rest of `Videos` is raw
+OBS recordings and other videos). Clips you set aside in its `B-roll` folder rank first, and its subfolders become
+tags (`B-roll/Gaming` → "gaming"), so organising them there is all it takes.
+
 ### Always on (no setting needed)
 
 - **No flash frames**: a jump cut can't leave a clip shorter than 4 frames
@@ -261,7 +280,7 @@ python tests/smoke_render.py             # full synthetic render through FFmpeg
 
 Studio commands (`python -m studio ...`): `prepare`, `takes`, `frames`,
 `check`, `render [--draft]`, `qa`, `thumbnail`, `publish`, `deliver`,
-`music`, `sfx`, `logo`, `plates [edl]`, `capture <url>`, `transcript`,
+`music`, `sfx`, `logo`, `plates [edl]`, `capture <url>`, `broll`, `transcript`,
 `feedback`. Results print as JSON.
 
 ## Under the hood

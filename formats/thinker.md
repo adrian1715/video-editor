@@ -121,7 +121,14 @@ per frame. Red and green only for status.
 B-roll is **his own proof**, not stock: screen recordings, his projects
 and builds, his accountability system, clips from past videos, photos,
 real headlines. A portrait or archive image only when he names a real
-person or event.
+person or event. Find it with `python -m studio broll find <topic>`: his
+desk and library timelapses for deep work and discipline, the writing
+sessions for essays (the Lazy Brain essay was recorded being written),
+VS Code sessions for coding, his Producer app for focus and distraction,
+music sessions for creative work. Cut to it for 2-4 s as a full-frame
+`video` overlay while he keeps talking (the TimeLaps sessions are real
+time: play them at `speed` 20-60 so the work visibly moves); about one b-roll beat every
+1-2 minutes, between the cards, not on top of them.
 
 **The essay cards** (plates, docs/edl.md): `part` for each part (with a
 hidden `chapter`), `statement` for the line that lands a point, `quote`,
